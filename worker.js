@@ -106,6 +106,86 @@ function adminLogout() {
   return json({ ok: true }, 200, { 'set-cookie': sessionCookie('', 0) })
 }
 
+const MERCHANT_COOKIE = 'mf_merchant_session'
+// Hash de mentira, só para o tempo de resposta ser parecido quando o e-mail não existe.
+const DUMMY_PASSWORD_HASH = 'pbkdf2-sha256$100000$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='
+
+async function verifyPassword(password, storedHash) {
+  const [algorithm, iterations, salt, hash] = String(storedHash || '').split('$')
+  if (algorithm !== 'pbkdf2-sha256' || !iterations || !salt || !hash) return false
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits'])
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: fromBase64Url(salt), iterations: Number(iterations), hash: 'SHA-256' }, key, 256)
+  let text = ''
+  for (const byte of new Uint8Array(bits)) text += String.fromCharCode(byte)
+  return secureEqual(btoa(text), hash)
+}
+
+function merchantCookie(value, maxAge = SESSION_SECONDS) {
+  return `${MERCHANT_COOKIE}=${value}; Path=/; Max-Age=${maxAge}; Secure; HttpOnly; SameSite=Strict`
+}
+
+async function createMerchantSession(secret, merchantId, email) {
+  const payload = toBase64Url(new TextEncoder().encode(JSON.stringify({ mid: merchantId, email, exp: Math.floor(Date.now() / 1000) + SESSION_SECONDS })))
+  const signature = toBase64Url(await signSessionPayload(payload, secret))
+  return `${payload}.${signature}`
+}
+
+// Devolve { mid, email } se o cookie do lojista for válido; senão, null.
+async function readMerchantSession(request, env) {
+  if (!env.SESSION_SECRET) return null
+  const [payload, signature, extra] = cookieValue(request, MERCHANT_COOKIE).split('.')
+  if (!payload || !signature || extra) return null
+  try {
+    const expected = await signSessionPayload(payload, env.SESSION_SECRET)
+    if (!secureEqual(expected, fromBase64Url(signature))) return null
+    const session = JSON.parse(new TextDecoder().decode(fromBase64Url(payload)))
+    if (!Number.isInteger(session.mid) || !Number.isInteger(session.exp) || session.exp <= Math.floor(Date.now() / 1000)) return null
+    return { mid: session.mid, email: String(session.email || '') }
+  } catch {
+    return null
+  }
+}
+
+async function merchantLogin(request, env) {
+  if (!sameOrigin(request)) return error('Origem não autorizada', 403)
+  if (!env.SESSION_SECRET) return error('Login indisponível: falta configurar o segredo SESSION_SECRET no Worker', 503)
+  let body
+  try { body = await readJson(request, 4_096) } catch { return error('Solicitação inválida') }
+  const email = cleanString(body?.email, 254).toLowerCase()
+  const password = typeof body?.password === 'string' ? body.password : ''
+  if (!email || !password) return error('Informe e-mail e senha', 422)
+
+  const user = await env.DB.prepare(`
+    SELECT u.id, u.merchant_id, u.password_hash, u.active, m.status AS merchant_status
+    FROM merchant_users u JOIN merchants m ON m.id = u.merchant_id
+    WHERE u.email = ?
+  `).bind(email).first()
+
+  const passwordOk = await verifyPassword(password, user ? user.password_hash : DUMMY_PASSWORD_HASH)
+  if (!user || !user.active || !passwordOk) return error('E-mail ou senha incorretos', 401)
+  if (user.merchant_status === 'suspended' || user.merchant_status === 'cancelled') {
+    return error('Acesso suspenso. Fale com o suporte pelo WhatsApp', 403)
+  }
+  try {
+    await env.DB.prepare('UPDATE merchant_users SET last_login_at = CURRENT_TIMESTAMP WHERE id = ?').bind(user.id).run()
+  } catch (err) { console.error('Falha ao registrar último login:', err) }
+
+  const session = await createMerchantSession(env.SESSION_SECRET, user.merchant_id, email)
+  return json({ ok: true }, 200, { 'set-cookie': merchantCookie(session) })
+}
+
+function merchantLogout() {
+  return json({ ok: true }, 200, { 'set-cookie': merchantCookie('', 0) })
+}
+
+async function merchantSession(request, env) {
+  const session = await readMerchantSession(request, env)
+  if (!session) return error('Não autorizado', 401)
+  const merchant = await env.DB.prepare('SELECT id, business_name, trial_ends_at, status FROM merchants WHERE id = ?').bind(session.mid).first()
+  if (!merchant || merchant.status === 'suspended' || merchant.status === 'cancelled') return error('Não autorizado', 401)
+  return json({ ok: true, merchant: { id: merchant.id, businessName: merchant.business_name, email: session.email, trialEndsAt: merchant.trial_ends_at } })
+}
+
 async function getMenu(url, env) {
   const merchantId = Number(url.searchParams.get('merchant_id') ?? url.searchParams.get('merchantId'))
   const category = cleanString(url.searchParams.get('category'), 80)
@@ -126,6 +206,21 @@ async function getMenu(url, env) {
   return json({ items: result.results, total: Number(totalRow?.total || 0), limit, offset })
 }
 
+const PASSWORD_MIN_LENGTH = 6
+const PASSWORD_MAX_LENGTH = 100
+const PASSWORD_ITERATIONS = 100000
+
+// Embaralha a senha (PBKDF2-SHA256). Formato: pbkdf2-sha256$iteracoes$sal$hash
+// O mesmo formato é conferido no login do lojista.
+async function hashPassword(password) {
+  const saltBytes = crypto.getRandomValues(new Uint8Array(16))
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits'])
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: saltBytes, iterations: PASSWORD_ITERATIONS, hash: 'SHA-256' }, key, 256)
+  let hashText = ''
+  for (const byte of new Uint8Array(bits)) hashText += String.fromCharCode(byte)
+  return `pbkdf2-sha256$${PASSWORD_ITERATIONS}$${toBase64Url(saltBytes)}$${btoa(hashText)}`
+}
+
 async function createMerchant(request, env) {
   let body
   try { body = await readJson(request) } catch (err) {
@@ -135,12 +230,18 @@ async function createMerchant(request, env) {
   const businessName = cleanString(body?.businessName, 120)
   const ownerName = cleanString(body?.ownerName, 120)
   const email = cleanString(body?.email, 254).toLowerCase()
-  const phone = cleanString(body?.phone, 40)
+  const phone = String(body?.phone ?? '').replace(/\D/g, '')
+  const password = typeof body?.password === 'string' ? body.password : ''
+  const passwordConfirm = typeof body?.passwordConfirm === 'string' ? body.passwordConfirm : ''
   const city = cleanString(body?.city, 100)
   const state = cleanString(body?.state, 2).toUpperCase()
   if (!businessName || !ownerName || !email || !city || !state) return error('Preencha os campos obrigatórios', 422)
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return error('E-mail inválido', 422)
   if (!/^[A-Z]{2}$/.test(state)) return error('Informe uma UF válida com duas letras', 422)
+  if (!/^\d{10,11}$/.test(phone)) return error('Informe o telefone com DDD, só números (10 ou 11 dígitos)', 422)
+  if (password.length < PASSWORD_MIN_LENGTH) return error(`A senha precisa ter pelo menos ${PASSWORD_MIN_LENGTH} caracteres`, 422)
+  if (password.length > PASSWORD_MAX_LENGTH) return error('A senha é muito longa', 422)
+  if (password !== passwordConfirm) return error('As senhas não são iguais', 422)
 
   const trialEndsAt = new Date(Date.now() + 7 * 86_400_000).toISOString()
   const slugBase = businessName.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'comerciante'
@@ -154,6 +255,9 @@ async function createMerchant(request, env) {
     merchantId = inserted.meta.last_row_id
     await env.DB.prepare(`INSERT INTO subscriptions (merchant_id, trial_ends_at) VALUES (?, ?)`)
       .bind(merchantId, trialEndsAt).run()
+    const passwordHash = await hashPassword(password)
+    await env.DB.prepare(`INSERT INTO merchant_users (merchant_id, email, password_hash, role) VALUES (?, ?, ?, 'owner')`)
+      .bind(merchantId, email, passwordHash).run()
     return json({ id: merchantId, slug, trialEndsAt }, 201)
   } catch (err) {
     if (merchantId) {
@@ -648,6 +752,9 @@ export default {
         return json({ ok: true })
       }
       if (path === '/api/menu' && request.method === 'GET') return await getMenu(url, env)
+      if (path === '/api/merchant/login' && request.method === 'POST') return await merchantLogin(request, env)
+      if (path === '/api/merchant/logout' && request.method === 'POST') return merchantLogout()
+      if (path === '/api/merchant/session' && request.method === 'GET') return await merchantSession(request, env)
       if (path === '/api/merchants' && request.method === 'POST') return await createMerchant(request, env)
       if (path === '/api/merchants' && request.method === 'GET') return await listMerchants(request, env)
       if (path === '/api/orders' && request.method === 'POST') return await createOrder(request, env)
