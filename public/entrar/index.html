@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Entrar — MicroFoodBR</title>
+<style>
+:root{--ink:#20382c;--green:#2c624d;--cream:#faf7ef;--orange:#e97843;--line:#dddacf;--muted:#66736a}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:var(--cream);color:var(--ink);font:16px/1.6 system-ui,-apple-system,Segoe UI,sans-serif}
+.card{width:min(440px,100%);background:#fff;border:1px solid var(--line);border-radius:18px;padding:32px 28px}
+.brand{font-weight:850;letter-spacing:-.06em;font-size:23px;text-decoration:none;color:var(--ink);display:inline-block;margin-bottom:18px}
+.brand span{display:inline-grid;place-items:center;width:35px;height:35px;background:var(--orange);color:#fff;border-radius:12px 12px 12px 3px;margin-right:7px;letter-spacing:0}
+h1{font-family:Georgia,serif;letter-spacing:-.04em;line-height:1.1;font-size:34px;margin:0 0 6px}
+p{margin:0 0 18px;color:var(--muted)}label{display:block;font-weight:700;font-size:14px;margin-bottom:14px}
+input{display:block;width:100%;margin-top:6px;padding:13px 14px;border:1px solid var(--line);border-radius:10px;font:inherit}
+input:focus{outline:2px solid var(--green);outline-offset:1px}
+button{width:100%;padding:14px;border:0;border-radius:10px;background:var(--green);color:#fff;font:inherit;font-weight:800;cursor:pointer}
+button:disabled{opacity:.6;cursor:wait}
+.msg{min-height:24px;margin:14px 0 0;font-size:14px;color:var(--muted)}.msg.err{color:#b3261e}
+.links{margin-top:14px;font-size:14px;display:flex;flex-direction:column;gap:6px}.links a{color:var(--green)}
+</style>
+</head>
+<body>
+<main class="card">
+  <a class="brand" href="/"><span>M</span>microfoodbr</a>
+  <h1>Entrar na sua loja</h1>
+  <p>Use o e-mail e a senha do seu cadastro.</p>
+  <form id="login-form">
+    <label>E-mail<input name="email" type="email" required maxlength="254" autocomplete="email"></label>
+    <label>Senha<input name="password" type="password" required maxlength="100" autocomplete="current-password"></label>
+    <button id="login-button" type="submit">Entrar →</button>
+    <div id="msg" class="msg" role="status" aria-live="polite"></div>
+  </form>
+  <div class="links">
+    <a href="/#cadastro">Ainda não tenho cadastro</a>
+    <a href="https://wa.me/5517992644042?text=Ol%C3%A1%2C%20esqueci%20minha%20senha%20do%20MicroFoodBR." target="_blank" rel="noopener noreferrer">Esqueci minha senha (falar pelo WhatsApp)</a>
+  </div>
+</main>
+<script>
+const form=document.getElementById('login-form'),btn=document.getElementById('login-button'),msg=document.getElementById('msg');
+function say(t,err){msg.textContent=t;msg.className='msg'+(err?' err':'')}
+fetch('/api/merchant/session').then(r=>{if(r.ok)location.replace('/painel/')}).catch(()=>{});
+form.addEventListener('submit',async e=>{
+  e.preventDefault();btn.disabled=true;say('Entrando…');
+  try{
+    const f=Object.fromEntries(new FormData(form));
+    const res=await fetch('/api/merchant/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:f.email.trim().toLowerCase(),password:f.password})});
+    const data=await res.json().catch(()=>({}));
+    if(!res.ok)throw new Error(data.error||'Falha na solicitação ('+res.status+')');
+    location.replace('/painel/');
+  }catch(err){say(err.message,true);btn.disabled=false}
+});
+</script>
+</body>
+</html>
