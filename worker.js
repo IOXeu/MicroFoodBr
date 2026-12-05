@@ -231,11 +231,26 @@ async function merchantStoreSave(request, env) {
   const openingHours = cleanString(body?.openingHours, 100)
   const phone = String(body?.phone ?? '').replace(/\D/g, '')
   const cep = String(body?.cep ?? '').replace(/\D/g, '')
+  const slug = cleanString(body?.slug, 60).toLowerCase()
   if (!businessName) return error('Informe o nome da loja', 422)
   if (category && !STORE_CATEGORIES.includes(category)) return error('Escolha um tipo de comida da lista', 422)
   if (theme && !STORE_THEMES.includes(theme)) return error('Escolha um modelo da lista', 422)
   if (!/^\d{10,11}$/.test(phone)) return error('Informe o WhatsApp com DDD, só números (10 ou 11 dígitos)', 422)
   if (!/^\d{8}$/.test(cep)) return error('Informe o CEP com 8 números', 422)
+  if (slug) {
+    const problem = slugProblem(slug)
+    if (problem) return error(problem, 422)
+    const current = await env.DB.prepare('SELECT slug FROM merchants WHERE id = ?').bind(session.mid).first()
+    if (current && current.slug !== slug) {
+      const taken = await env.DB.prepare('SELECT 1 AS taken FROM merchants WHERE slug = ? AND id != ?').bind(slug, session.mid).first()
+      if (taken) return error('Esse endereço já está em uso por outra loja. Escolha outro', 409)
+      try { await env.DB.prepare('UPDATE merchants SET slug = ? WHERE id = ?').bind(slug, session.mid).run() } catch (err) {
+        if (String(err).toLowerCase().includes('unique')) return error('Esse endereço já está em uso por outra loja. Escolha outro', 409)
+        console.error('Falha ao trocar o endereço da loja:', err)
+        return error('Não foi possível salvar. Tente de novo em instantes', 500)
+      }
+    }
+  }
   try {
     await env.DB.prepare(`
       UPDATE merchants
@@ -527,6 +542,35 @@ async function getMenu(url, env) {
   return json({ items: result.results, total: Number(totalRow?.total || 0), limit, offset })
 }
 
+// Endereço curto da loja (ex.: microfoodbr.../lanche-maria). Estes nomes não podem ser usados por lojas.
+const RESERVED_SLUGS = new Set(['admin', 'api', 'painel', 'entrar', 'sair', 'loja', 'lojas', 'l', 'img', 'fornecedor', 'fornecedores', 'mural', 'pagamento', 'teste-lojista', 'index', 'login', 'cadastro', 'cadastrar', 'suporte', 'ajuda', 'termos', 'privacidade', 'www', 'app', 'static', 'assets', 'public', 'motoca', 'motocas', 'pedidos', 'cardapio', 'caixa', 'vendas', 'robots', 'sitemap', 'favicon', 'health', 'status', 'webhook', 'checkout', 'microfoodbr', 'microfood', 'contato', 'planos', 'preco', 'precos'])
+const SLUG_MIN = 3
+const SLUG_MAX = 30
+
+function slugProblem(slug) {
+  if (slug.length < SLUG_MIN || slug.length > SLUG_MAX) return `O endereço da loja precisa ter de ${SLUG_MIN} a ${SLUG_MAX} letras ou números`
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) return 'Use só letras minúsculas, números e hífen (sem acentos, espaços ou hífen no começo ou no fim)'
+  if (RESERVED_SLUGS.has(slug)) return 'Esse endereço é reservado. Escolha outro'
+  return ''
+}
+
+function slugFromName(name) {
+  let base = String(name).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+  base = base.slice(0, SLUG_MAX - 3).replace(/-+$/g, '')
+  if (base.length < SLUG_MIN || RESERVED_SLUGS.has(base)) base = `${base || 'minha'}-loja`
+  return base
+}
+
+async function pickFreeSlug(env, name) {
+  const base = slugFromName(name)
+  for (let n = 1; n <= 50; n++) {
+    const candidate = n === 1 ? base : `${base}-${n}`
+    const taken = await env.DB.prepare('SELECT 1 AS taken FROM merchants WHERE slug = ?').bind(candidate).first()
+    if (!taken) return candidate
+  }
+  return `${base}-${crypto.randomUUID().slice(0, 6)}`
+}
+
 const PASSWORD_MIN_LENGTH = 6
 const PASSWORD_MAX_LENGTH = 100
 const PASSWORD_ITERATIONS = 100000
@@ -565,8 +609,7 @@ async function createMerchant(request, env) {
   if (password !== passwordConfirm) return error('As senhas não são iguais', 422)
 
   const trialEndsAt = new Date(Date.now() + 7 * 86_400_000).toISOString()
-  const slugBase = businessName.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'comerciante'
-  const slug = `${slugBase}-${crypto.randomUUID().slice(0, 8)}`
+  const slug = await pickFreeSlug(env, businessName)
   let merchantId
   try {
     const inserted = await env.DB.prepare(`
@@ -587,6 +630,7 @@ async function createMerchant(request, env) {
     if (merchantId) {
       try { await env.DB.prepare('DELETE FROM merchants WHERE id = ?').bind(merchantId).run() } catch { /* best-effort cleanup */ }
     }
+    if (String(err).toLowerCase().includes('slug')) return error('Outra loja acabou de usar esse nome. Tente de novo', 409)
     if (String(err).toLowerCase().includes('unique')) return error('Este e-mail já está cadastrado', 409)
     console.error('Falha ao criar cadastro de comerciante:', err)
     return error('Não foi possível concluir o cadastro', 500)
@@ -1113,6 +1157,10 @@ export default {
       if (path === '/api/orders' && request.method === 'GET') return await listOrders(request, env)
       if (path === '/api/ai/review' && request.method === 'POST') return await aiReview(request, env)
       if (path.startsWith('/api/')) return error('Rota não encontrada', 404)
+      if (request.method === 'GET' && env.ASSETS && /^\/[a-z0-9-]+$/.test(path) && !slugProblem(path.slice(1))) {
+        const store = await env.DB.prepare('SELECT 1 AS ok FROM merchants WHERE slug = ?').bind(path.slice(1)).first()
+        if (store) return await env.ASSETS.fetch(new Request(new URL('/loja/', url), request))
+      }
       return await serveAsset(request, env, url, path)
     } catch (err) {
       console.error('Erro não tratado no Worker:', err)
