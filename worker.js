@@ -186,6 +186,69 @@ async function merchantSession(request, env) {
   return json({ ok: true, merchant: { id: merchant.id, businessName: merchant.business_name, email: session.email, trialEndsAt: merchant.trial_ends_at } })
 }
 
+const STORE_CATEGORIES = ['Hot dog', 'Pizza', 'Açaí', 'Marmita', 'Doceria', 'Lanches', 'Sorveteria', 'Restaurante', 'Salgados', 'Outro']
+// Modelos provisórios (os mesmos 4 estilos da vitrine de demonstração). Os modelos definitivos entram depois.
+const STORE_THEMES = ['urbano', 'caseiro', 'doce', 'forno']
+
+async function merchantStoreGet(request, env) {
+  const session = await readMerchantSession(request, env)
+  if (!session) return error('Não autorizado', 401)
+  const row = await env.DB.prepare(`
+    SELECT business_name, category, theme, delivery_time, opening_days, opening_hours, phone, cep, city, state, trial_ends_at, status
+    FROM merchants WHERE id = ?
+  `).bind(session.mid).first()
+  if (!row || row.status === 'suspended' || row.status === 'cancelled') return error('Não autorizado', 401)
+  return json({
+    store: {
+      businessName: row.business_name || '',
+      category: row.category || '',
+      theme: row.theme || '',
+      deliveryTime: row.delivery_time || '',
+      openingDays: row.opening_days || '',
+      openingHours: row.opening_hours || '',
+      phone: row.phone || '',
+      cep: row.cep || '',
+      city: row.city || '',
+      state: row.state || '',
+      trialEndsAt: row.trial_ends_at,
+    },
+    options: { categories: STORE_CATEGORIES, themes: STORE_THEMES },
+  })
+}
+
+async function merchantStoreSave(request, env) {
+  if (!sameOrigin(request)) return error('Origem não autorizada', 403)
+  const session = await readMerchantSession(request, env)
+  if (!session) return error('Não autorizado', 401)
+  let body
+  try { body = await readJson(request, 8_192) } catch { return error('Solicitação inválida') }
+  const businessName = cleanString(body?.businessName, 120)
+  const category = cleanString(body?.category, 40)
+  const theme = cleanString(body?.theme, 40)
+  const deliveryTime = cleanString(body?.deliveryTime, 60)
+  const openingDays = cleanString(body?.openingDays, 100)
+  const openingHours = cleanString(body?.openingHours, 100)
+  const phone = String(body?.phone ?? '').replace(/\D/g, '')
+  const cep = String(body?.cep ?? '').replace(/\D/g, '')
+  if (!businessName) return error('Informe o nome da loja', 422)
+  if (category && !STORE_CATEGORIES.includes(category)) return error('Escolha um tipo de comida da lista', 422)
+  if (theme && !STORE_THEMES.includes(theme)) return error('Escolha um modelo da lista', 422)
+  if (!/^\d{10,11}$/.test(phone)) return error('Informe o WhatsApp com DDD, só números (10 ou 11 dígitos)', 422)
+  if (!/^\d{8}$/.test(cep)) return error('Informe o CEP com 8 números', 422)
+  try {
+    await env.DB.prepare(`
+      UPDATE merchants
+      SET business_name = ?, category = ?, theme = ?, delivery_time = ?, opening_days = ?, opening_hours = ?,
+          phone = ?, cep = ?, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `).bind(businessName, category || null, theme || null, deliveryTime || null, openingDays || null, openingHours || null, phone, cep, session.mid).run()
+    return json({ ok: true })
+  } catch (err) {
+    console.error('Falha ao salvar dados da loja:', err)
+    return error('Não foi possível salvar. Tente de novo em instantes', 500)
+  }
+}
+
 async function getMenu(url, env) {
   const merchantId = Number(url.searchParams.get('merchant_id') ?? url.searchParams.get('merchantId'))
   const category = cleanString(url.searchParams.get('category'), 80)
@@ -258,7 +321,10 @@ async function createMerchant(request, env) {
     const passwordHash = await hashPassword(password)
     await env.DB.prepare(`INSERT INTO merchant_users (merchant_id, email, password_hash, role) VALUES (?, ?, ?, 'owner')`)
       .bind(merchantId, email, passwordHash).run()
-    return json({ id: merchantId, slug, trialEndsAt }, 201)
+    const loginHeaders = env.SESSION_SECRET
+      ? { 'set-cookie': merchantCookie(await createMerchantSession(env.SESSION_SECRET, merchantId, email)) }
+      : {}
+    return json({ id: merchantId, slug, trialEndsAt }, 201, loginHeaders)
   } catch (err) {
     if (merchantId) {
       try { await env.DB.prepare('DELETE FROM merchants WHERE id = ?').bind(merchantId).run() } catch { /* best-effort cleanup */ }
@@ -755,6 +821,8 @@ export default {
       if (path === '/api/merchant/login' && request.method === 'POST') return await merchantLogin(request, env)
       if (path === '/api/merchant/logout' && request.method === 'POST') return merchantLogout()
       if (path === '/api/merchant/session' && request.method === 'GET') return await merchantSession(request, env)
+      if (path === '/api/merchant/store' && request.method === 'GET') return await merchantStoreGet(request, env)
+      if (path === '/api/merchant/store' && request.method === 'POST') return await merchantStoreSave(request, env)
       if (path === '/api/merchants' && request.method === 'POST') return await createMerchant(request, env)
       if (path === '/api/merchants' && request.method === 'GET') return await listMerchants(request, env)
       if (path === '/api/orders' && request.method === 'POST') return await createOrder(request, env)

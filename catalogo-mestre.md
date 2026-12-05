@@ -17,6 +17,13 @@
 - Cada estilo define: capa, paleta de cores, selo/emblema, fontes e clima da loja.
 - A troca de estilo muda a identidade inteira da loja (ex.: de Corinthians para São Paulo), sem perder os produtos.
 
+### Ordem de construção do lojista (decisão de 04/12/2026)
+
+1. Cadastro com senha, login e painel "Montar minha loja" (dados da loja + modelo provisório entre os 4 estilos da vitrine).
+2. Modelos definitivos: 6 modelos de estrutura (layout e comportamento das fotos), com os estilos de cada nicho como cor, fonte e selo por cima.
+3. Página pública da loja, com pedido pelo WhatsApp.
+4. Registro dos pedidos.
+
 ### Nichos e estilos (3 por nicho)
 
 | Nicho | Estilo 1 | Estilo 2 | Estilo 3 | Status |
@@ -37,6 +44,8 @@
 - Para cada nicho novo, definir os 3 estilos.
 
 ## 2. SETOR MOTOCAS (ENTREGADORES)
+
+> **FORA DO ESCOPO (decisão de 04/12/2026).** O foco do projeto é apenas o lojista. As telas e textos abaixo ficam guardados só como ideia, sem previsão de construção.
 
 ### Posição na plataforma
 - O motoca é o DESTAQUE da plataforma: o motor da entrega.
@@ -61,6 +70,8 @@
 - Resumo de ganhos e despesas.
 
 ## 3. SETOR FORNECEDORES
+
+> **FORA DO ESCOPO (decisão de 04/12/2026).** Sem fornecedores por enquanto. O foco é apenas o lojista.
 
 ### Posição na plataforma
 - O fornecedor fica PERTO do lojista, sem roubar a cena do motoca.
@@ -91,6 +102,8 @@
 - Liberação de acesso somente pelo webhook do Mercado Pago.
 
 ## 5. O QUE NÃO MEXER
+
+> Atualização de 04/12/2026: a pedido do dono do projeto, o formulário de cadastro ganhou senha e telefone com DDD, a home ganhou o link "Entrar" e as fotos agora ficam em `public/img`. A regra de cuidado continua valendo para o resto.
 
 - index.html (home) — obra aprovada.
 - Vitrine de demonstração na home — obra aprovada.

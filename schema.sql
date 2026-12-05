@@ -10,6 +10,16 @@ CREATE TABLE IF NOT EXISTS merchants (
   city TEXT NOT NULL,
   state TEXT NOT NULL,
   slug TEXT NOT NULL UNIQUE,
+  -- Dados da loja (já aplicados no banco D1 em 24/11/2026; mantidos aqui como documentação).
+  -- As tabelas merchant_photos e merchant_photo_swaps também existem no banco e ainda serão documentadas aqui.
+  theme TEXT,
+  category TEXT,
+  logo_url TEXT,
+  cover_url TEXT,
+  delivery_time TEXT,
+  opening_days TEXT,
+  opening_hours TEXT,
+  cep TEXT,
   plan TEXT NOT NULL DEFAULT 'trial' CHECK (plan IN ('trial', 'monthly')),
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'past_due', 'suspended', 'cancelled')),
   trial_ends_at TEXT NOT NULL,
