@@ -17,12 +17,15 @@
 - Cada estilo define: capa, paleta de cores, selo/emblema, fontes e clima da loja.
 - A troca de estilo muda a identidade inteira da loja (ex.: de Corinthians para São Paulo), sem perder os produtos.
 
-### Ordem de construção do lojista (decisão de 04/12/2026)
+### Ordem de construção do lojista (atualizada em 04/12/2026)
 
-1. Cadastro com senha, login e painel "Montar minha loja" (dados da loja + modelo provisório entre os 4 estilos da vitrine).
-2. Modelos definitivos: 6 modelos de estrutura (layout e comportamento das fotos), com os estilos de cada nicho como cor, fonte e selo por cima.
-3. Página pública da loja, com pedido pelo WhatsApp.
-4. Registro dos pedidos.
+1. Cadastro com senha, login e painel "Montar minha loja" (dados da loja + modelo provisório entre os 4 estilos da vitrine). **Feito.**
+2. Cardápio: o lojista cadastra, edita, pausa e exclui produtos. **Feito.**
+3. Página pública da loja (`/l/<link-da-loja>`): o cliente vê o cardápio, monta o pedido e avisa a loja pelo WhatsApp; o pedido fica gravado no sistema. **Feito.**
+4. Pedidos e caixa: lista de pedidos com status e pagamento, frente de caixa (balcão e WhatsApp) e resumo de vendas por dia, 7 e 30 dias. **Feito.** Sem nota fiscal: é só controle de vendas.
+5. Fotos dos produtos (limite de 20 imagens por loja).
+6. Modelos definitivos: 6 modelos de estrutura (layout e comportamento das fotos), com os estilos de cada nicho como cor, fonte e selo por cima.
+7. Bloqueio da loja pública e do painel quando o teste ou a assinatura vencerem.
 
 ### Nichos e estilos (3 por nicho)
 

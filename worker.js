@@ -194,13 +194,14 @@ async function merchantStoreGet(request, env) {
   const session = await readMerchantSession(request, env)
   if (!session) return error('Não autorizado', 401)
   const row = await env.DB.prepare(`
-    SELECT business_name, category, theme, delivery_time, opening_days, opening_hours, phone, cep, city, state, trial_ends_at, status
+    SELECT business_name, slug, category, theme, delivery_time, opening_days, opening_hours, phone, cep, city, state, trial_ends_at, status
     FROM merchants WHERE id = ?
   `).bind(session.mid).first()
   if (!row || row.status === 'suspended' || row.status === 'cancelled') return error('Não autorizado', 401)
   return json({
     store: {
       businessName: row.business_name || '',
+      slug: row.slug || '',
       category: row.category || '',
       theme: row.theme || '',
       deliveryTime: row.delivery_time || '',
@@ -247,6 +248,263 @@ async function merchantStoreSave(request, env) {
     console.error('Falha ao salvar dados da loja:', err)
     return error('Não foi possível salvar. Tente de novo em instantes', 500)
   }
+}
+
+function parsePriceToCents(value) {
+  const text = String(value ?? '').trim().replace(/[R$\s]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')
+  if (!/^\d+(\.\d{1,2})?$/.test(text)) return null
+  const cents = Math.round(Number(text) * 100)
+  return cents > 0 && cents <= 10_000_000 ? cents : null
+}
+
+// Meia-noite de Brasília (UTC-3, sem horário de verão) no formato do banco.
+function rangeStart(range) {
+  const offset = -3 * 3600 * 1000
+  const localMidnight = Math.floor((Date.now() + offset) / 86_400_000) * 86_400_000 - offset
+  const days = range === '30d' ? 29 : range === '7d' ? 6 : 0
+  return new Date(localMidnight - days * 86_400_000).toISOString().slice(0, 19).replace('T', ' ')
+}
+
+async function requireMerchant(request, env) {
+  const session = await readMerchantSession(request, env)
+  if (!session) return { response: error('Não autorizado', 401) }
+  const merchant = await env.DB.prepare('SELECT id, business_name, slug, phone, status FROM merchants WHERE id = ?').bind(session.mid).first()
+  if (!merchant || merchant.status === 'suspended' || merchant.status === 'cancelled') return { response: error('Não autorizado', 401) }
+  return { merchant }
+}
+
+async function merchantMenuList(request, env) {
+  const auth = await requireMerchant(request, env)
+  if (auth.response) return auth.response
+  const { results } = await env.DB.prepare(`
+    SELECT id, name, description, category, price_cents, available FROM menu_items
+    WHERE merchant_id = ? ORDER BY category, name LIMIT 300
+  `).bind(auth.merchant.id).all()
+  return json({ items: results, categories: MENU_CATEGORIES })
+}
+
+async function merchantMenuSave(request, env) {
+  if (!sameOrigin(request)) return error('Origem não autorizada', 403)
+  const auth = await requireMerchant(request, env)
+  if (auth.response) return auth.response
+  let body
+  try { body = await readJson(request, 4_096) } catch { return error('Solicitação inválida') }
+  const id = body?.id == null || body.id === '' ? null : Number(body.id)
+  const name = cleanString(body?.name, 80)
+  const description = cleanString(body?.description, 200)
+  const category = cleanString(body?.category, 40)
+  const priceCents = parsePriceToCents(body?.price)
+  if (id !== null && (!Number.isInteger(id) || id < 1)) return error('Produto inválido', 422)
+  if (!name) return error('Informe o nome do produto', 422)
+  if (!MENU_CATEGORIES.includes(category)) return error('Escolha uma categoria da lista', 422)
+  if (priceCents === null) return error('Informe um preço válido, por exemplo 12,50', 422)
+  try {
+    if (id !== null) {
+      const res = await env.DB.prepare(`
+        UPDATE menu_items SET name = ?, description = ?, category = ?, price_cents = ?, updated_at = CURRENT_TIMESTAMP
+        WHERE id = ? AND merchant_id = ?
+      `).bind(name, description || null, category, priceCents, id, auth.merchant.id).run()
+      if (!res.meta?.changes) return error('Produto não encontrado', 404)
+      return json({ ok: true, id })
+    }
+    const count = await env.DB.prepare('SELECT COUNT(*) AS n FROM menu_items WHERE merchant_id = ?').bind(auth.merchant.id).first()
+    if (Number(count?.n || 0) >= MAX_MENU_ITEMS) return error(`O cardápio chegou ao limite de ${MAX_MENU_ITEMS} produtos`, 422)
+    const res = await env.DB.prepare(`
+      INSERT INTO menu_items (merchant_id, name, description, category, price_cents) VALUES (?, ?, ?, ?, ?)
+    `).bind(auth.merchant.id, name, description || null, category, priceCents).run()
+    return json({ ok: true, id: res.meta.last_row_id }, 201)
+  } catch (err) {
+    console.error('Falha ao salvar produto:', err)
+    return error('Não foi possível salvar o produto', 500)
+  }
+}
+
+async function merchantMenuToggle(request, env) {
+  if (!sameOrigin(request)) return error('Origem não autorizada', 403)
+  const auth = await requireMerchant(request, env)
+  if (auth.response) return auth.response
+  let body
+  try { body = await readJson(request, 1_024) } catch { return error('Solicitação inválida') }
+  const id = Number(body?.id)
+  if (!Number.isInteger(id) || id < 1 || typeof body?.available !== 'boolean') return error('Solicitação inválida', 422)
+  const res = await env.DB.prepare('UPDATE menu_items SET available = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND merchant_id = ?')
+    .bind(body.available ? 1 : 0, id, auth.merchant.id).run()
+  if (!res.meta?.changes) return error('Produto não encontrado', 404)
+  return json({ ok: true })
+}
+
+async function merchantMenuDelete(request, env) {
+  if (!sameOrigin(request)) return error('Origem não autorizada', 403)
+  const auth = await requireMerchant(request, env)
+  if (auth.response) return auth.response
+  let body
+  try { body = await readJson(request, 1_024) } catch { return error('Solicitação inválida') }
+  const id = Number(body?.id)
+  if (!Number.isInteger(id) || id < 1) return error('Solicitação inválida', 422)
+  try {
+    const res = await env.DB.prepare('DELETE FROM menu_items WHERE id = ? AND merchant_id = ?').bind(id, auth.merchant.id).run()
+    if (!res.meta?.changes) return error('Produto não encontrado', 404)
+    return json({ ok: true })
+  } catch (err) {
+    if (/FOREIGN KEY/i.test(String(err?.message || err))) return error('Este produto já foi vendido e não pode ser excluído. Use "Pausar" para tirá-lo do cardápio', 409)
+    console.error('Falha ao excluir produto:', err)
+    return error('Não foi possível excluir o produto', 500)
+  }
+}
+
+// Venda lançada pelo próprio lojista (balcão ou WhatsApp): já entra como entregue e paga.
+async function merchantSale(request, env) {
+  if (!sameOrigin(request)) return error('Origem não autorizada', 403)
+  const auth = await requireMerchant(request, env)
+  if (auth.response) return auth.response
+  let body
+  try { body = await readJson(request) } catch { return error('Solicitação inválida') }
+  const paymentMethod = cleanString(body?.paymentMethod, 20)
+  const source = body?.source === 'whatsapp' ? 'whatsapp' : 'balcao'
+  if (!PAYMENT_METHODS.includes(paymentMethod)) return error('Escolha a forma de pagamento', 422)
+  return placeOrder(env, {
+    merchantId: auth.merchant.id, items: body?.items, source, paymentMethod, status: 'delivered', paid: true,
+    customerName: cleanString(body?.customerName, 120) || (source === 'balcao' ? 'Balcão' : 'WhatsApp'),
+    customerPhone: '-',
+  })
+}
+
+async function merchantOrdersList(request, env, url) {
+  const auth = await requireMerchant(request, env)
+  if (auth.response) return auth.response
+  const openOnly = url.searchParams.get('view') !== 'all'
+  const where = openOnly ? `AND status IN (${OPEN_STATUSES.map(() => '?').join(', ')})` : ''
+  const { results: orders } = await env.DB.prepare(`
+    SELECT id, customer_name, customer_phone, delivery_address, notes, total_cents, status, source, payment_method, paid, created_at
+    FROM orders WHERE merchant_id = ? ${where} ORDER BY id DESC LIMIT 100
+  `).bind(auth.merchant.id, ...(openOnly ? OPEN_STATUSES : [])).all()
+  if (orders.length) {
+    const ids = orders.map((o) => o.id)
+    const { results: items } = await env.DB.prepare(`
+      SELECT order_id, item_name, quantity, subtotal_cents FROM order_items WHERE order_id IN (${ids.map(() => '?').join(', ')})
+    `).bind(...ids).all()
+    const byOrder = new Map()
+    for (const row of items) {
+      if (!byOrder.has(row.order_id)) byOrder.set(row.order_id, [])
+      byOrder.get(row.order_id).push({ name: row.item_name, quantity: row.quantity, subtotalCents: row.subtotal_cents })
+    }
+    for (const o of orders) o.items = byOrder.get(o.id) || []
+  }
+  return json({ orders })
+}
+
+async function merchantOrderUpdate(request, env) {
+  if (!sameOrigin(request)) return error('Origem não autorizada', 403)
+  const auth = await requireMerchant(request, env)
+  if (auth.response) return auth.response
+  let body
+  try { body = await readJson(request, 1_024) } catch { return error('Solicitação inválida') }
+  const id = Number(body?.id)
+  if (!Number.isInteger(id) || id < 1) return error('Solicitação inválida', 422)
+  const sets = []
+  const params = []
+  if (body.status !== undefined) {
+    if (!ORDER_STATUSES.has(body.status)) return error('Status inválido', 422)
+    sets.push('status = ?'); params.push(body.status)
+  }
+  if (body.paymentMethod !== undefined) {
+    if (!PAYMENT_METHODS.includes(body.paymentMethod)) return error('Forma de pagamento inválida', 422)
+    sets.push('payment_method = ?'); params.push(body.paymentMethod)
+  }
+  if (body.paid !== undefined) {
+    if (typeof body.paid !== 'boolean') return error('Solicitação inválida', 422)
+    sets.push('paid = ?'); params.push(body.paid ? 1 : 0)
+  }
+  if (!sets.length) return error('Nada para atualizar', 422)
+  const res = await env.DB.prepare(`UPDATE orders SET ${sets.join(', ')}, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND merchant_id = ?`)
+    .bind(...params, id, auth.merchant.id).run()
+  if (!res.meta?.changes) return error('Pedido não encontrado', 404)
+  return json({ ok: true })
+}
+
+async function merchantSummary(request, env, url) {
+  const auth = await requireMerchant(request, env)
+  if (auth.response) return auth.response
+  const range = ['today', '7d', '30d'].includes(url.searchParams.get('range')) ? url.searchParams.get('range') : 'today'
+  const from = rangeStart(range)
+  const mid = auth.merchant.id
+  const totals = await env.DB.prepare(`
+    SELECT COUNT(*) AS n, COALESCE(SUM(total_cents), 0) AS total,
+           COALESCE(SUM(CASE WHEN paid = 1 THEN total_cents ELSE 0 END), 0) AS received
+    FROM orders WHERE merchant_id = ? AND created_at >= ? AND status != 'cancelled'
+  `).bind(mid, from).first()
+  const cancelled = await env.DB.prepare(`SELECT COUNT(*) AS n FROM orders WHERE merchant_id = ? AND created_at >= ? AND status = 'cancelled'`).bind(mid, from).first()
+  const byPayment = await env.DB.prepare(`
+    SELECT COALESCE(payment_method, 'sem') AS key, COUNT(*) AS n, COALESCE(SUM(total_cents), 0) AS total
+    FROM orders WHERE merchant_id = ? AND created_at >= ? AND status != 'cancelled' AND paid = 1 GROUP BY key
+  `).bind(mid, from).all()
+  const bySource = await env.DB.prepare(`
+    SELECT source AS key, COUNT(*) AS n, COALESCE(SUM(total_cents), 0) AS total
+    FROM orders WHERE merchant_id = ? AND created_at >= ? AND status != 'cancelled' GROUP BY source
+  `).bind(mid, from).all()
+  const top = await env.DB.prepare(`
+    SELECT oi.item_name AS name, SUM(oi.quantity) AS quantity, SUM(oi.subtotal_cents) AS total
+    FROM order_items oi JOIN orders o ON o.id = oi.order_id
+    WHERE o.merchant_id = ? AND o.created_at >= ? AND o.status != 'cancelled'
+    GROUP BY oi.item_name ORDER BY quantity DESC, total DESC LIMIT 5
+  `).bind(mid, from).all()
+  const n = Number(totals?.n || 0)
+  const total = Number(totals?.total || 0)
+  return json({
+    range, from, orders: n, totalCents: total, receivedCents: Number(totals?.received || 0),
+    toReceiveCents: total - Number(totals?.received || 0), averageTicketCents: n ? Math.round(total / n) : 0,
+    cancelled: Number(cancelled?.n || 0),
+    byPayment: byPayment.results.map((r) => ({ key: r.key, orders: r.n, totalCents: r.total })),
+    bySource: bySource.results.map((r) => ({ key: r.key, orders: r.n, totalCents: r.total })),
+    top: top.results.map((r) => ({ name: r.name, quantity: r.quantity, totalCents: r.total })),
+  })
+}
+
+// ---- Vitrine pública da loja (o cliente final não precisa de login) ----
+async function publicStore(url, env) {
+  const slug = cleanString(url.searchParams.get('slug'), 80).toLowerCase()
+  if (!/^[a-z0-9-]+$/.test(slug)) return error('Loja não encontrada', 404)
+  const m = await env.DB.prepare(`
+    SELECT id, business_name, category, theme, delivery_time, opening_days, opening_hours, phone, city, state, status
+    FROM merchants WHERE slug = ?
+  `).bind(slug).first()
+  if (!m || m.status !== 'active') return error('Loja não encontrada', 404)
+  const { results } = await env.DB.prepare(`
+    SELECT id, name, description, category, price_cents FROM menu_items
+    WHERE merchant_id = ? AND available = 1 ORDER BY category, name LIMIT 300
+  `).bind(m.id).all()
+  return json({
+    store: {
+      name: m.business_name, category: m.category || '', theme: m.theme || 'urbano', deliveryTime: m.delivery_time || '',
+      openingDays: m.opening_days || '', openingHours: m.opening_hours || '', whatsapp: m.phone || '', city: m.city, state: m.state,
+    },
+    items: results,
+  })
+}
+
+async function publicOrder(request, env) {
+  let body
+  try { body = await readJson(request) } catch (err) {
+    return err.message === 'PAYLOAD_TOO_LARGE' ? error('Pedido muito grande', 413) : error('JSON inválido')
+  }
+  if (body?.website) return json({ id: 0, totalCents: 0, status: 'pending' }, 201) // campo-isca: robôs preenchem, pessoas não
+  const slug = cleanString(body?.slug, 80).toLowerCase()
+  const customerName = cleanString(body?.customerName, 120)
+  const customerPhone = String(body?.customerPhone ?? '').replace(/\D/g, '')
+  const address = cleanString(body?.deliveryAddress, 300)
+  const notes = cleanString(body?.notes, 300)
+  if (!/^[a-z0-9-]+$/.test(slug)) return error('Loja não encontrada', 404)
+  if (!customerName) return error('Informe o seu nome', 422)
+  if (!/^\d{10,11}$/.test(customerPhone)) return error('Informe o seu WhatsApp com DDD', 422)
+  const fulfillment = body?.fulfillment === 'retirada' ? 'retirada' : 'entrega'
+  if (fulfillment === 'entrega' && !address) return error('Informe o endereço de entrega', 422)
+  const m = await env.DB.prepare('SELECT id, status FROM merchants WHERE slug = ?').bind(slug).first()
+  if (!m || m.status !== 'active') return error('Loja não encontrada', 404)
+  return placeOrder(env, {
+    merchantId: m.id, customerName, customerPhone, items: body?.items, source: 'site',
+    deliveryAddress: fulfillment === 'entrega' ? address : null,
+    notes: [fulfillment === 'retirada' ? 'Retirada na loja' : '', notes].filter(Boolean).join(' — '),
+  })
 }
 
 async function getMenu(url, env) {
@@ -474,21 +732,16 @@ async function recordManualPayment(request, env, merchantId) {
   }
 }
 
-async function createOrder(request, env) {
-  let body
-  try { body = await readJson(request) } catch (err) {
-    return err.message === 'PAYLOAD_TOO_LARGE' ? error('Pedido muito grande', 413) : error('JSON inválido')
-  }
-  const merchantId = Number(body?.merchantId)
-  const customerName = cleanString(body?.customerName, 120)
-  const customerPhone = cleanString(body?.customerPhone, 40)
-  const deliveryAddress = cleanString(body?.deliveryAddress, 500)
-  const notes = cleanString(body?.notes, 500)
-  if (!Number.isInteger(merchantId) || merchantId < 1 || !customerName || !customerPhone || !Array.isArray(body?.items) || body.items.length < 1 || body.items.length > 20) {
-    return error('Informe comerciante, cliente, telefone e itens')
-  }
+const MENU_CATEGORIES = ['Lanches', 'Pizzas', 'Porções', 'Marmitas', 'Açaí', 'Doces e sobremesas', 'Salgados', 'Bebidas', 'Combos', 'Outros']
+const OPEN_STATUSES = ['pending', 'confirmed', 'preparing', 'ready']
+const PAYMENT_METHODS = ['dinheiro', 'pix', 'cartao']
+const MAX_MENU_ITEMS = 200
+
+// Cria o pedido e os itens. Os preços SEMPRE vêm do banco, nunca do navegador.
+async function placeOrder(env, o) {
   const quantities = new Map()
-  for (const row of body.items) {
+  if (!Array.isArray(o.items) || o.items.length < 1 || o.items.length > 30) return error('Informe os itens do pedido')
+  for (const row of o.items) {
     const id = Number(row?.menuItemId)
     const quantity = Number(row?.quantity)
     if (!Number.isInteger(id) || id < 1 || !Number.isInteger(quantity) || quantity < 1 || quantity > 20) return error('Produto ou quantidade inválida')
@@ -502,7 +755,7 @@ async function createOrder(request, env) {
     const { results } = await env.DB.prepare(`
       SELECT id, merchant_id, name, price_cents FROM menu_items
       WHERE merchant_id = ? AND available = 1 AND id IN (${placeholders})
-    `).bind(merchantId, ...ids).all()
+    `).bind(o.merchantId, ...ids).all()
     const catalog = new Map(results.map((item) => [item.id, item]))
     if (catalog.size !== ids.length) return error('Produto indisponível ou não encontrado', 422)
     let total = 0
@@ -515,24 +768,42 @@ async function createOrder(request, env) {
       lines.push({ item, quantity, subtotal })
     }
     if (total <= 0) return error('Pedido inválido')
+    const status = o.status || 'pending'
     const inserted = await env.DB.prepare(`
-      INSERT INTO orders (merchant_id, customer_name, customer_phone, delivery_address, notes, total_cents)
-      VALUES (?, ?, ?, ?, ?, ?)
-    `).bind(merchantId, customerName, customerPhone, deliveryAddress || null, notes || null, total).run()
+      INSERT INTO orders (merchant_id, customer_name, customer_phone, delivery_address, notes, total_cents, status, source, payment_method, paid)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).bind(o.merchantId, o.customerName, o.customerPhone, o.deliveryAddress || null, o.notes || null, total, status, o.source || 'site', o.paymentMethod || null, o.paid ? 1 : 0).run()
     orderId = inserted.meta.last_row_id
     const statements = lines.map(({ item, quantity, subtotal }) => env.DB.prepare(`
       INSERT INTO order_items (order_id, menu_item_id, item_name, unit_price_cents, quantity, subtotal_cents)
       VALUES (?, ?, ?, ?, ?, ?)
     `).bind(orderId, item.id, item.name, item.price_cents, quantity, subtotal))
     await env.DB.batch(statements)
-    return json({ id: orderId, totalCents: total, status: 'pending' }, 201)
+    return json({ id: orderId, totalCents: total, status }, 201)
   } catch (err) {
     if (orderId) {
       try { await env.DB.prepare('DELETE FROM orders WHERE id = ?').bind(orderId).run() } catch { /* best-effort cleanup */ }
     }
     console.error('Falha ao criar pedido:', err)
-    return error('Não foi possível registrar o pedido', 500)
+    return error('Não foi possível registrar o pedido. Se o problema continuar, fale com o suporte', 500)
   }
+}
+
+async function createOrder(request, env) {
+  let body
+  try { body = await readJson(request) } catch (err) {
+    return err.message === 'PAYLOAD_TOO_LARGE' ? error('Pedido muito grande', 413) : error('JSON inválido')
+  }
+  const merchantId = Number(body?.merchantId)
+  const customerName = cleanString(body?.customerName, 120)
+  const customerPhone = cleanString(body?.customerPhone, 40)
+  if (!Number.isInteger(merchantId) || merchantId < 1 || !customerName || !customerPhone) {
+    return error('Informe comerciante, cliente, telefone e itens')
+  }
+  return placeOrder(env, {
+    merchantId, customerName, customerPhone, items: body?.items,
+    deliveryAddress: cleanString(body?.deliveryAddress, 500), notes: cleanString(body?.notes, 500), source: 'site',
+  })
 }
 
 async function listOrders(request, env) {
@@ -797,6 +1068,7 @@ export default {
     const path = url.pathname.replace(/\/$/, '') || '/'
 
     try {
+      if (path.startsWith('/l/') && request.method === 'GET' && env.ASSETS) return await env.ASSETS.fetch(new Request(new URL('/loja/', url), request))
       if (path === '/api/admin/login' && request.method === 'POST') return await adminLogin(request, env)
       if (path === '/api/admin/logout' && request.method === 'POST') return adminLogout()
       if (path === '/api/admin/session' && request.method === 'GET') {
@@ -823,6 +1095,16 @@ export default {
       if (path === '/api/merchant/session' && request.method === 'GET') return await merchantSession(request, env)
       if (path === '/api/merchant/store' && request.method === 'GET') return await merchantStoreGet(request, env)
       if (path === '/api/merchant/store' && request.method === 'POST') return await merchantStoreSave(request, env)
+      if (path === '/api/merchant/menu' && request.method === 'GET') return await merchantMenuList(request, env)
+      if (path === '/api/merchant/menu' && request.method === 'POST') return await merchantMenuSave(request, env)
+      if (path === '/api/merchant/menu/toggle' && request.method === 'POST') return await merchantMenuToggle(request, env)
+      if (path === '/api/merchant/menu/delete' && request.method === 'POST') return await merchantMenuDelete(request, env)
+      if (path === '/api/merchant/sale' && request.method === 'POST') return await merchantSale(request, env)
+      if (path === '/api/merchant/orders' && request.method === 'GET') return await merchantOrdersList(request, env, url)
+      if (path === '/api/merchant/orders/update' && request.method === 'POST') return await merchantOrderUpdate(request, env)
+      if (path === '/api/merchant/summary' && request.method === 'GET') return await merchantSummary(request, env, url)
+      if (path === '/api/public/store' && request.method === 'GET') return await publicStore(url, env)
+      if (path === '/api/public/order' && request.method === 'POST') return await publicOrder(request, env)
       if (path === '/api/merchants' && request.method === 'POST') return await createMerchant(request, env)
       if (path === '/api/merchants' && request.method === 'GET') return await listMerchants(request, env)
       if (path === '/api/orders' && request.method === 'POST') return await createOrder(request, env)

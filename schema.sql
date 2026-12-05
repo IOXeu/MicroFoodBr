@@ -84,6 +84,10 @@ CREATE TABLE IF NOT EXISTS orders (
   notes TEXT,
   total_cents INTEGER NOT NULL CHECK (total_cents > 0),
   status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'confirmed', 'preparing', 'ready', 'delivered', 'cancelled')),
+  -- Controle de vendas (frente de caixa). Em bancos já existentes, aplique migracao-caixa.sql.
+  source TEXT NOT NULL DEFAULT 'site',
+  payment_method TEXT,
+  paid INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (merchant_id) REFERENCES merchants(id) ON DELETE CASCADE
