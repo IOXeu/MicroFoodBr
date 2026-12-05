@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Caixa — MicroFoodBR</title>
+<link rel="stylesheet" href="/painel/estilo.css">
+<style>
+.pos{display:grid;grid-template-columns:1fr 360px;gap:16px;align-items:start}
+@media(max-width:900px){.pos{grid-template-columns:1fr}}
+.cart{position:sticky;top:10px}
+.prod{display:flex;flex-direction:column;justify-content:space-between;text-align:left;min-height:96px;padding:14px;border:2px solid var(--line);border-radius:16px;background:#fff;color:var(--ink);width:100%}
+.prod b{font-size:18px;line-height:1.25}.prod span{font-size:17px;color:var(--green);font-weight:800;margin-top:6px}
+.prod:active{background:var(--yellow);border-color:var(--orange)}
+.qty{display:flex;align-items:center;gap:6px}.qty button{width:52px;height:52px;border:2px solid var(--line);border-radius:14px;background:#fff;font-size:26px;font-weight:800;color:var(--ink)}.qty b{min-width:30px;text-align:center;font-size:19px}
+.total{font-size:34px;font-weight:850;letter-spacing:-.03em}
+.pay{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 14px}
+.pay button{min-height:60px;border:2px solid var(--line);border-radius:14px;background:#fff;font-weight:800;color:var(--ink)}
+.pay button[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 14px;display:none;justify-content:space-between;align-items:center;gap:10px;z-index:5}
+@media(max-width:900px){.bar{display:flex}}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="top"><a class="brand" href="/painel/"><span>M</span>microfoodbr</a><div class="top-actions"><a class="ghost" href="/painel/">← Painel</a><button id="logout" class="ghost" type="button">Sair</button></div></header>
+  <div class="card" style="margin-top:0">
+    <h1>Caixa</h1>
+    <p>Toque nos produtos para montar a venda, escolha como foi pago e registre.</p>
+    <div class="tabs" role="group" aria-label="Origem da venda"><button id="src-balcao" class="tab" aria-pressed="true" type="button">Balcão</button><button id="src-whatsapp" class="tab" aria-pressed="false" type="button">WhatsApp</button></div>
+  </div>
+  <div class="pos">
+    <div id="products"></div>
+    <aside id="cart" class="card cart">
+      <h2>Venda atual</h2>
+      <div id="lines"><div class="empty">Nenhum item ainda.</div></div>
+      <div style="margin-top:8px;color:var(--muted);font-weight:700">Total</div>
+      <div id="total" class="total">R$ 0,00</div>
+      <div style="margin-top:6px;font-weight:700">Como foi pago?</div>
+      <div class="pay" role="group" aria-label="Forma de pagamento"><button data-pay="dinheiro" aria-pressed="false" type="button">Dinheiro</button><button data-pay="pix" aria-pressed="false" type="button">Pix</button><button data-pay="cartao" aria-pressed="false" type="button">Cartão</button></div>
+      <button id="finish" class="btn block" type="button" disabled>Registrar venda</button>
+      <button id="clear" class="ghost block" type="button" style="margin-top:8px;width:100%">Limpar venda</button>
+      <div id="msg" class="msg" role="status" aria-live="polite"></div>
+    </aside>
+  </div>
+</div>
+<div class="bar" id="bar"><div><div class="hint" id="bar-count">0 itens</div><b id="bar-total" style="font-size:22px">R$ 0,00</b></div><button id="to-cart" class="btn" type="button">Ver venda</button></div>
+<script src="/painel/comum.js"></script>
+<script>
+let items=[],cart=new Map(),pay='',source='balcao';
+const byId=id=>items.find(i=>i.id===id);
+const total=()=>[...cart].reduce((s,[id,q])=>s+byId(id).price_cents*q,0);
+const count=()=>[...cart.values()].reduce((s,q)=>s+q,0);
+function add(id,d){const q=(cart.get(id)||0)+d;if(q<=0)cart.delete(id);else if(q<=20)cart.set(id,q);render()}
+function render(){
+  const L=$('lines');L.textContent='';
+  if(!cart.size)L.append(h('div',{class:'empty'},'Nenhum item ainda.'));
+  for(const [id,q] of cart){const it=byId(id);
+    L.append(h('div',{class:'row'},h('div',{},h('b',{},it.name),h('div',{class:'hint'},money(it.price_cents*q))),
+      h('div',{class:'qty'},h('button',{type:'button','aria-label':'Tirar um '+it.name,onclick:()=>add(id,-1)},'−'),h('b',{},q),h('button',{type:'button','aria-label':'Adicionar um '+it.name,onclick:()=>add(id,1)},'+'))));}
+  $('total').textContent=money(total());$('bar-total').textContent=money(total());
+  $('bar-count').textContent=count()+(count()===1?' item':' itens');
+  $('finish').disabled=!cart.size||!pay;
+  document.querySelectorAll('[data-pay]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.pay===pay)));
+}
+document.querySelectorAll('[data-pay]').forEach(b=>b.addEventListener('click',()=>{pay=b.dataset.pay;render()}));
+[['balcao','src-balcao'],['whatsapp','src-whatsapp']].forEach(([v,id])=>$(id).addEventListener('click',()=>{source=v;['src-balcao','src-whatsapp'].forEach(x=>$(x).setAttribute('aria-pressed',String(x===id)))}));
+$('clear').addEventListener('click',()=>{cart.clear();pay='';say($('msg'),'');render()});
+$('to-cart').addEventListener('click',()=>$('cart').scrollIntoView({behavior:'smooth'}));
+$('finish').addEventListener('click',async()=>{
+  const btn=$('finish');btn.disabled=true;say($('msg'),'Registrando…');
+  try{
+    const r=await api('/api/merchant/sale',{source,paymentMethod:pay,items:[...cart].map(([menuItemId,quantity])=>({menuItemId,quantity}))});
+    cart.clear();pay='';render();say($('msg'),'Venda registrada: '+money(r.totalCents)+' ✔');
+  }catch(e){say($('msg'),e.message,true);btn.disabled=false}
+});
+(async()=>{
+  const P=$('products');
+  try{
+    const d=await api('/api/merchant/menu');items=d.items.filter(i=>i.available);
+    if(!items.length){P.append(h('div',{class:'card empty'},'Você ainda não tem produtos ativos. ',h('a',{href:'/painel/cardapio/'},'Cadastre no Cardápio.')));return}
+    const groups=new Map();items.forEach(i=>{if(!groups.has(i.category))groups.set(i.category,[]);groups.get(i.category).push(i)});
+    for(const [cat,list] of groups){
+      P.append(h('h2',{style:'margin:18px 0 8px'},cat),h('div',{class:'tiles',style:'margin-top:0;grid-template-columns:repeat(auto-fill,minmax(160px,1fr))'},
+        list.map(i=>h('button',{class:'prod',type:'button',onclick:()=>add(i.id,1)},h('b',{},i.name),h('span',{},money(i.price_cents))))));
+    }
+    render();
+  }catch(e){P.append(h('div',{class:'card empty'},e.message))}
+})();
+</script>
+</body>
+</html>
