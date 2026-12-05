@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Montar minha loja — MicroFoodBR</title>
+<style>
+:root{--ink:#20382c;--green:#2c624d;--cream:#faf7ef;--orange:#e97843;--line:#dddacf;--muted:#66736a}
+*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font:16px/1.6 system-ui,-apple-system,Segoe UI,sans-serif}
+.shell{width:min(860px,calc(100% - 28px));margin:auto;padding-bottom:60px}
+header{display:flex;justify-content:space-between;align-items:center;padding:22px 0}
+.brand{font-weight:850;letter-spacing:-.06em;font-size:23px;text-decoration:none;color:var(--ink)}
+.brand span{display:inline-grid;place-items:center;width:35px;height:35px;background:var(--orange);color:#fff;border-radius:12px 12px 12px 3px;margin-right:7px;letter-spacing:0}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:28px 26px;margin-top:18px}
+h1{font-family:Georgia,serif;letter-spacing:-.04em;line-height:1.1;font-size:34px;margin:0 0 8px}
+h2{font-family:Georgia,serif;letter-spacing:-.03em;font-size:22px;margin:0 0 4px}
+p{margin:0 0 10px;color:var(--muted)}.hint{font-size:13px;color:var(--muted);font-weight:400;margin-top:4px}
+label{display:block;font-weight:700;font-size:14px;margin-bottom:16px}
+input[type=text],input[type=tel],select{display:block;width:100%;margin-top:6px;padding:15px 14px;min-height:56px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff;color:var(--ink)}
+input:focus,select:focus{outline:2px solid var(--green);outline-offset:1px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:620px){.two{grid-template-columns:1fr}}
+.themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin:12px 0 4px}
+.theme{position:relative;cursor:pointer;border:2px solid var(--line);border-radius:14px;overflow:hidden;background:#fff;margin:0;font-weight:400}
+.theme input{position:absolute;opacity:0;inset:0;cursor:pointer}
+.theme img{display:block;width:100%;height:100px;object-fit:cover}
+.theme b{display:block;padding:9px 11px 0;font-size:14px}.theme small{display:block;padding:0 11px 10px;color:var(--muted);font-size:12px;line-height:1.35}
+.theme:has(input:checked){border-color:var(--green);box-shadow:0 0 0 2px var(--green) inset}
+.theme:has(input:focus-visible){outline:2px solid var(--orange);outline-offset:2px}
+button{font:inherit;cursor:pointer}
+.btn{padding:14px 22px;border:0;border-radius:12px;background:var(--green);color:#fff;font-weight:800}
+.btn:disabled{opacity:.6;cursor:wait}
+.ghost{display:inline-flex;align-items:center;text-decoration:none;padding:10px 16px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font-weight:700}
+.msg{min-height:24px;margin-top:14px;font-size:15px;color:var(--green);font-weight:700}.msg.err{color:#b3261e}
+.soon{font-size:13px;color:var(--muted);margin-top:8px}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header><a class="brand" href="/painel/"><span>M</span>microfoodbr</a><div style="display:flex;gap:8px"><a class="ghost" href="/painel/">← Painel</a><button id="logout" class="ghost" type="button">Sair</button></div></header>
+  <p id="loading" style="margin-top:30px">Carregando…</p>
+  <div id="content" hidden>
+    <div class="card">
+      <h1 id="title"></h1>
+      <p id="trial"></p>
+      <p>Preencha os dados da sua loja. Você pode voltar aqui e mudar quando quiser.</p>
+    </div>
+    <form id="store-form" class="card" novalidate>
+      <h2>Sobre a sua loja</h2>
+      <p class="hint" style="margin-bottom:16px">É o que aparece para os seus clientes.</p>
+      <label>Nome da loja<input id="businessName" name="businessName" type="text" required maxlength="120" autocomplete="organization"></label>
+      <label>Tipo de comida<select id="category" name="category"><option value="">Escolha…</option></select></label>
+      <div class="two">
+        <label>WhatsApp para receber os pedidos<input id="phone" name="phone" type="tel" inputmode="numeric" required maxlength="15" placeholder="(17) 99999-9999" autocomplete="tel"></label>
+        <label>CEP da loja<input id="cep" name="cep" type="text" inputmode="numeric" required maxlength="9" placeholder="00000-000" autocomplete="postal-code"></label>
+      </div>
+      <label>Tempo de entrega<input id="deliveryTime" name="deliveryTime" type="text" maxlength="60" placeholder="Ex.: 30 a 45 min"></label>
+      <div class="two">
+        <label>Dias de atendimento<input id="openingDays" name="openingDays" type="text" maxlength="100" placeholder="Ex.: terça a domingo"></label>
+        <label>Horário de atendimento<input id="openingHours" name="openingHours" type="text" maxlength="100" placeholder="Ex.: 18h às 23h"></label>
+      </div>
+      <h2 style="margin-top:10px">Modelo da sua loja</h2>
+      <p class="hint">Escolha o visual. Você pode trocar depois, sem perder nada.</p>
+      <div id="themes" class="themes" role="radiogroup" aria-label="Modelo da loja"></div>
+      <p class="soon">Novos modelos chegam em breve.</p>
+      <button id="save" class="btn" type="submit" style="margin-top:14px">Salvar minha loja</button>
+      <div id="msg" class="msg" role="status" aria-live="polite"></div>
+    </form>
+  </div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const THEME_INFO={
+  urbano:{title:'Urbano & artesanal',hint:'Contraste forte, faixa e cards',img:'/img/hamburguer.jpg'},
+  caseiro:{title:'Receitas & afeto',hint:'Moldura de receita e papel pautado',img:'/img/receitas.jpg'},
+  doce:{title:'Confeitaria delicada',hint:'Capa central, curvas e molduras',img:'/img/confeitaria.jpg'},
+  forno:{title:'Cantina de bairro',hint:'Faixa de cantina e linhas clássicas',img:'/img/cantina.jpg'}
+};
+function say(t,err){$('msg').textContent=t;$('msg').className='msg'+(err?' err':'')}
+function maskPhone(v){const d=v.replace(/\D/g,'').slice(0,11);if(d.length>7)return `(${d.slice(0,2)}) ${d.slice(2,d.length>10?7:6)}-${d.slice(d.length>10?7:6)}`;if(d.length>2)return `(${d.slice(0,2)}) ${d.slice(2)}`;return d}
+function maskCep(v){const d=v.replace(/\D/g,'').slice(0,8);return d.length>5?d.slice(0,5)+'-'+d.slice(5):d}
+$('phone').addEventListener('input',e=>{e.target.value=maskPhone(e.target.value)});
+$('cep').addEventListener('input',e=>{e.target.value=maskCep(e.target.value)});
+
+function buildThemes(ids,selected){
+  const box=$('themes');box.textContent='';
+  ids.forEach(id=>{
+    const info=THEME_INFO[id]||{title:id,hint:'',img:''};
+    const label=document.createElement('label');label.className='theme';
+    const input=document.createElement('input');input.type='radio';input.name='theme';input.value=id;if(id===selected)input.checked=true;
+    label.appendChild(input);
+    if(info.img){const img=document.createElement('img');img.src=info.img;img.alt='';img.loading='lazy';label.appendChild(img)}
+    const b=document.createElement('b');b.textContent=info.title;label.appendChild(b);
+    const s=document.createElement('small');s.textContent=info.hint;label.appendChild(s);
+    box.appendChild(label);
+  });
+}
+
+fetch('/api/merchant/store').then(async r=>{
+  if(r.status===401){location.replace('/entrar/');return}
+  if(!r.ok)throw new Error('falha');
+  const {store,options}=await r.json();
+  $('title').textContent='Olá, '+store.businessName+'!';
+  const d=new Date(store.trialEndsAt);
+  $('trial').textContent=isNaN(d)?'':'Seu teste grátis vai até '+d.toLocaleDateString('pt-BR')+'.';
+  options.categories.forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent=c;$('category').appendChild(o)});
+  $('businessName').value=store.businessName;
+  $('category').value=store.category;
+  $('phone').value=maskPhone(store.phone);
+  $('cep').value=maskCep(store.cep);
+  $('deliveryTime').value=store.deliveryTime;
+  $('openingDays').value=store.openingDays;
+  $('openingHours').value=store.openingHours;
+  buildThemes(options.themes,store.theme);
+  $('loading').hidden=true;$('content').hidden=false;
+}).catch(()=>{$('loading').textContent='Não foi possível carregar. Tente de novo em instantes.'});
+
+$('store-form').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const btn=$('save');btn.disabled=true;say('Salvando…');
+  try{
+    const f=Object.fromEntries(new FormData(e.target));
+    const res=await fetch('/api/merchant/store',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(f)});
+    const data=await res.json().catch(()=>({}));
+    if(res.status===401){location.replace('/entrar/');return}
+    if(!res.ok)throw new Error(data.error||'Falha ao salvar ('+res.status+')');
+    $('title').textContent='Olá, '+f.businessName.trim()+'!';
+    say('Loja salva com sucesso! Pode voltar ao painel.');
+  }catch(err){say(err.message,true)}
+  btn.disabled=false;
+});
+
+$('logout').addEventListener('click',async()=>{try{await fetch('/api/merchant/logout',{method:'POST'})}catch{}location.replace('/entrar/')});
+</script>
+</body>
+</html>
