@@ -1,41 +1,134 @@
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cardápio</title>
-<style>:root{--accent:#e63946;--ink:#222;--muted:#666}*{box-sizing:border-box}body{margin:0;background:#faf7f2;color:var(--ink);font:16px/1.55 system-ui,sans-serif}img{display:block;max-width:100%;object-fit:cover}.hero{position:relative}.hero img{width:100%;height:230px;background:#ddd}.hero .overlay{position:absolute;inset:0;background:linear-gradient(0deg,#000c,transparent 65%);color:#fff;display:flex;flex-direction:column;justify-content:flex-end;padding:20px}.hero h1{margin:0;font-size:30px}.hero p{margin:5px 0 0;opacity:.9;font-size:14px}.notice{background:#fff6d8;border-bottom:1px solid #eadfae;padding:10px 16px;font-size:13px}.wrap{width:min(760px,calc(100% - 26px));margin:auto;padding:18px 0 100px}.cat{font-weight:850;margin:22px 0 10px;text-transform:uppercase;letter-spacing:.08em;font-size:13px;color:var(--muted)}.item{background:#fff;border:1px solid #e5e0d3;border-radius:14px;padding:14px;margin-bottom:10px;display:grid;grid-template-columns:1fr auto;gap:10px}.item h3{margin:0;font-size:17px}.item p{margin:4px 0 0;font-size:13px;color:var(--muted)}.item .price{font-weight:850;color:var(--accent)}.qty{display:flex;align-items:center;gap:8px}.qty button{width:32px;height:32px;border-radius:8px;border:1px solid #ccc;background:#fff;font-weight:800}.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #ddd;padding:12px 16px;display:flex;justify-content:space-between;gap:12px;align-items:center;box-shadow:0 -6px 20px #0001}.bar button{border:0;background:var(--accent);color:#fff;padding:12px 18px;border-radius:10px;font-weight:800}.empty{text-align:center;color:var(--muted);padding:40px 0}.modal{position:fixed;inset:0;background:#0008;display:none;place-items:center;padding:16px;z-index:9}.modal.open{display:grid}.box{background:#fff;border-radius:14px;padding:20px;width:min(460px,100%);max-height:92vh;overflow:auto}.box input,.box select{width:100%;padding:11px;border:1px solid #ccc;border-radius:9px;margin:6px 0 12px}.modes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.mode{border:1px solid #ccc;border-radius:10px;padding:10px;text-align:center;background:#fff}.mode[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 2px #e6394633}.courier{border:1px solid #ddd;border-radius:10px;padding:10px;margin:8px 0;display:flex;justify-content:space-between;gap:8px;align-items:center}.courier[aria-pressed=true]{border-color:var(--accent);background:#fff5f4}.btn{border:0;background:var(--accent);color:#fff;padding:12px 16px;border-radius:10px;font-weight:800;cursor:pointer}.btn.secondary{background:#fff;color:#222;border:1px solid #ccc}.status{font-size:13px;margin-top:8px;white-space:pre-line}.status.bad{color:#a23024}.small{font-size:12px;color:#666}</style></head>
-<body><div id="app"><div class="empty">Carregando cardápio…</div></div>
-<div class="bar hidden" id="bar"><strong id="total">R$ 0,00</strong><button id="send">Finalizar</button></div>
-<div class="modal" id="modal"><div class="box"><h3>Finalizar pedido</h3>
-<div class="modes"><button class="mode" id="m-pickup" aria-pressed="true">Retirar na loja</button><button class="mode" id="m-delivery" aria-pressed="false">Entrega</button></div>
-<div id="delivery-box" class="hidden"><label>CEP de entrega</label><input id="cep" inputmode="numeric" maxlength="9" placeholder="15015-000"><button class="btn secondary" id="calc" type="button">Consultar entregadores</button><div id="couriers"></div><div class="status" id="dstatus"></div></div>
-<label>Seu nome</label><input id="cname" maxlength="60"><label>Mesa / observação</label><input id="ctable" maxlength="40">
-<div class="status" id="mstatus"></div>
-<div style="display:flex;gap:10px;margin-top:10px"><button class="btn secondary" onclick="document.getElementById('modal').classList.remove('open')">Voltar</button><button class="btn" id="confirm">Enviar ao caixa</button></div>
-</div></div>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cardápio</title>
+<style>
+:root{--bg:#1e2722;--fg:#fff;--card:#27322c;--accent:#ffbd3a;--accent-fg:#1e2722;--line:#3a4a41;--muted:#b9c6bd;--font:system-ui,-apple-system,Segoe UI,sans-serif;--head:system-ui,-apple-system,Segoe UI,sans-serif}
+body[data-theme=caseiro]{--bg:#fbf6ea;--fg:#3b2f23;--card:#fffdf7;--accent:#c0562a;--accent-fg:#fff;--line:#e4d8c0;--muted:#7a6a58;--head:Georgia,serif}
+body[data-theme=doce]{--bg:#fff3f0;--fg:#4a2a2a;--card:#fff;--accent:#d6577d;--accent-fg:#fff;--line:#f1d5d3;--muted:#8a6666;--head:Georgia,serif}
+body[data-theme=forno]{--bg:#f6efe2;--fg:#2a1c14;--card:#fffaf0;--accent:#b3261e;--accent-fg:#fff;--line:#e3d6bd;--muted:#74624f;--head:Georgia,serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.5 var(--font);-webkit-text-size-adjust:100%}
+.wrap{width:min(760px,calc(100% - 24px));margin:auto;padding-bottom:120px}
+header.hero{padding:34px 0 18px}
+.cat{display:inline-block;font-size:13px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
+h1{font-family:var(--head);font-size:clamp(34px,8vw,52px);line-height:1.05;letter-spacing:-.03em;margin:6px 0 12px}
+.info{display:flex;flex-wrap:wrap;gap:8px}.info span{background:var(--card);border:1px solid var(--line);border-radius:99px;padding:6px 14px;font-size:15px;color:var(--muted);font-weight:700}
+h2{font-family:var(--head);font-size:24px;margin:28px 0 10px}
+.item{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:10px}
+.item b{font-size:18px}.desc{color:var(--muted);font-size:15px}.price{font-weight:850;color:var(--accent);font-size:18px;margin-top:2px}
+button{font:inherit;cursor:pointer}
+.add{min-height:52px;padding:10px 20px;border:0;border-radius:14px;background:var(--accent);color:var(--accent-fg);font-weight:850;white-space:nowrap}
+.qty{display:flex;align-items:center;gap:6px}.qty button{width:50px;height:50px;border:2px solid var(--accent);border-radius:14px;background:transparent;color:var(--fg);font-size:26px;font-weight:800}.qty b{min-width:28px;text-align:center}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:12px;z-index:5}
+.bar .in{width:min(760px,100%);margin:auto;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.bar[hidden]{display:none}
+.go{min-height:56px;padding:12px 24px;border:0;border-radius:14px;background:var(--accent);color:var(--accent-fg);font-weight:850;font-size:18px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center;z-index:10}
+.modal.open{display:flex}
+.box{background:var(--bg);color:var(--fg);width:min(560px,100%);max-height:94vh;overflow:auto;border-radius:22px 22px 0 0;padding:22px}
+@media(min-width:700px){.modal{align-items:center}.box{border-radius:22px}}
+label{display:block;font-weight:800;font-size:15px;margin:14px 0 0}
+input,textarea{display:block;width:100%;margin-top:6px;padding:15px 14px;min-height:56px;border:1px solid var(--line);border-radius:12px;font:inherit;background:var(--card);color:var(--fg)}
+input:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.seg button{min-height:56px;border:2px solid var(--line);border-radius:14px;background:var(--card);color:var(--fg);font-weight:800}.seg button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.sum{border-top:1px solid var(--line);margin-top:14px;padding-top:10px}.sum div{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
+.ghost{min-height:52px;padding:10px 18px;border:1px solid var(--line);border-radius:14px;background:transparent;color:var(--fg);font-weight:800}
+.wa{display:flex;align-items:center;justify-content:center;min-height:60px;border-radius:14px;background:#1f9d55;color:#fff;font-weight:850;text-decoration:none;font-size:18px;margin-top:14px}
+.err{color:#e5493a;font-weight:800;margin-top:12px;min-height:22px}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.empty{padding:40px 10px;text-align:center;color:var(--muted)}
+footer{margin-top:30px;text-align:center;color:var(--muted);font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="app"><div class="empty">Carregando cardápio…</div></div>
+</div>
+<div class="bar" id="bar" hidden><div class="in"><div><div style="font-size:14px;color:var(--muted)" id="bar-count"></div><b id="total" style="font-size:22px"></b></div><button id="send" class="go" type="button">Ver meu pedido</button></div></div>
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="m-title"><div class="box" id="box"></div></div>
 <script>
-(()=>{'use strict';const q=new URLSearchParams(location.search);const merchant=q.get('loja'),table=q.get('mesa')||'',qr=q.get('qr')||'';
-const cart={};let store=null,products=[],mode='pickup',couriers=[],selectedCourier=null,delivery=null;
-const $=s=>document.querySelector(s);const money=c=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(c/100);
-function render(){const app=$('#app');if(!store){app.innerHTML='<div class="empty">Loja não encontrada ou não publicada.</div>';return}
-document.title=store.store_name||'Cardápio';document.documentElement.style.setProperty('--accent',store.primary_color||'#e63946');
-let html=`<div class="hero">${store.cover_image_url?`<img src="${store.cover_image_url}" alt="">`:''}<div class="overlay"><h1>${store.store_name||'Cardápio'}</h1><p>${store.description||''}</p></div></div>`;
-if(store.announcement)html+=`<div class="notice">${store.announcement}</div>`;html+='<div class="wrap">';
-if(table)html+=`<p><strong>Mesa ${table}</strong></p>`;
-const cats=[...new Set(products.map(p=>p.category||'Cardápio'))];
-if(!products.length)html+='<div class="empty">A loja ainda não publicou produtos.</div>';
-for(const c of cats){html+=`<div class="cat">${c}</div>`;for(const p of products.filter(x=>(x.category||'Cardápio')===c)){const n=cart[p.id]||0;html+=`<div class="item"><div><h3>${p.name}</h3><p>${p.description||''}</p><div class="price">${money(p.price_cents)}</div></div><div class="qty"><button data-dec="${p.id}">−</button><span>${n}</span><button data-inc="${p.id}">+</button></div></div>`}}
-html+='</div>';app.innerHTML=html;
-app.querySelectorAll('[data-inc]').forEach(b=>b.addEventListener('click',()=>{cart[b.dataset.inc]=(cart[b.dataset.inc]||0)+1;render()}));
-app.querySelectorAll('[data-dec]').forEach(b=>b.addEventListener('click',()=>{const id=b.dataset.dec;if(cart[id]){cart[id]--;if(!cart[id])delete cart[id];render()}}));updateBar()}
-function items(){return products.filter(p=>cart[p.id]).map(p=>({id:p.id,name:p.name,qty:cart[p.id],price_cents:p.price_cents}))}
-function subtotal(){return items().reduce((s,p)=>s+p.qty*p.price_cents,0)}
-function deliveryFee(){return mode==='delivery'&&selectedCourier?selectedCourier.feeCents:0}
-function updateBar(){const n=Object.values(cart).reduce((a,b)=>a+b,0);$('#bar').classList.toggle('hidden',!n);$('#total').textContent=`${n} item(ns) · ${money(subtotal()+deliveryFee())}`}
-function setMode(m){mode=m;selectedCourier=null;$('#m-pickup').setAttribute('aria-pressed',String(m==='pickup'));$('#m-delivery').setAttribute('aria-pressed',String(m==='delivery'));$('#delivery-box').classList.toggle('hidden',m!=='delivery');updateBar()}
-$('#m-pickup').addEventListener('click',()=>setMode('pickup'));$('#m-delivery').addEventListener('click',()=>setMode('delivery'));
-$('#send').addEventListener('click',()=>{$('#ctable').value=table;$('#modal').classList.add('open');setMode(mode)});
-$('#calc').addEventListener('click',async()=>{const st=$('#dstatus');st.textContent='Consultando…';st.className='status';$('#couriers').replaceChildren();try{const r=await fetch('/api/delivery/calculate',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({deliveryCep:$('#cep').value.replace(/\D/g,'')})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Falha ao consultar.');couriers=d.options||[];delivery={lat:d.deliveryLatitude,lng:d.deliveryLongitude};if(!couriers.length){st.textContent='Nenhum entregador disponível para esta distância.';return}const box=$('#couriers');for(const c of couriers){const b=document.createElement('button');b.type='button';b.className='courier';b.innerHTML=`<span><strong></strong><div class="small"></div></span><strong></strong>`;b.querySelector('strong').textContent=c.name;b.querySelector('.small').textContent=`${c.distanceKm} km`;b.lastElementChild.textContent=money(c.feeCents);b.addEventListener('click',()=>{selectedCourier=c;box.querySelectorAll('.courier').forEach(x=>x.setAttribute('aria-pressed','false'));b.setAttribute('aria-pressed','true');updateBar()});box.append(b)}st.textContent='Escolha um entregador.'}catch(e){st.textContent=e.message;st.className='status bad'}});
-$('#confirm').addEventListener('click',async()=>{const st=$('#mstatus');st.textContent='Enviando…';st.className='status';const its=items();if(!its.length){st.textContent='Escolha itens do cardápio.';return}
-if(mode==='delivery'&&!selectedCourier){st.textContent='Escolha um entregador disponível.';return}
-try{const r=await fetch('/api/public/order',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({merchantId:merchant,tableNumber:$('#ctable').value.trim(),customerName:$('#cname').value.trim(),items:its,totalCents:subtotal()+deliveryFee(),orderType:mode,qrCode:qr,courierId:selectedCourier?.courierId||null,courierFeeCents:deliveryFee(),distanceKm:selectedCourier?.distanceKm||null,deliveryCep:$('#cep').value.replace(/\D/g,'')})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Falha ao enviar.');if(d.whatsappUrl){location.assign(d.whatsappUrl);return}st.textContent='Pedido registrado.'}catch(e){st.textContent=e.message;st.className='status bad'}});
-(async()=>{try{const r=await fetch(`/api/public/store?merchantId=${encodeURIComponent(merchant||'')}${qr?`&qr=${encodeURIComponent(qr)}`:''}`);const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Loja não encontrada.');store=d.store;products=(d.products||[]).filter(p=>p.is_active);render()}catch(e){$('#app').innerHTML=`<div class="empty">${e.message}</div>`}})();
+const $=id=>document.getElementById(id);
+const money=c=>(Number(c||0)/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+function h(tag,props={},...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(props)){if(k==='class')e.className=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(v!==false&&v!=null)e.setAttribute(k,v)}for(const c of kids.flat()){if(c==null||c===false)continue;e.append(c.nodeType?c:document.createTextNode(String(c)))}return e}
+function maskPhone(v){const d=v.replace(/\D/g,'').slice(0,11);if(d.length>7)return `(${d.slice(0,2)}) ${d.slice(2,d.length>10?7:6)}-${d.slice(d.length>10?7:6)}`;if(d.length>2)return `(${d.slice(0,2)}) ${d.slice(2)}`;return d}
+const parts=location.pathname.split('/').filter(Boolean);const slug=(parts[0]==='l'?parts[1]:parts[0])||'';
+let store=null,items=[],cart=new Map(),fulfillment='entrega';
+const byId=id=>items.find(i=>i.id===id);
+const total=()=>[...cart].reduce((s,[id,q])=>s+byId(id).price_cents*q,0);
+const count=()=>[...cart.values()].reduce((s,q)=>s+q,0);
+
+function add(id,d){const q=(cart.get(id)||0)+d;if(q<=0)cart.delete(id);else if(q<=20)cart.set(id,q);renderMenu();renderBar()}
+function renderBar(){const n=count();$('bar').hidden=!n;$('bar-count').textContent=n+(n===1?' item':' itens');$('total').textContent=money(total())}
+function renderMenu(){
+  const app=$('app');app.textContent='';
+  const info=[];if(store.deliveryTime)info.push('Entrega: '+store.deliveryTime);if(store.openingDays)info.push(store.openingDays);if(store.openingHours)info.push(store.openingHours);
+  app.append(h('header',{class:'hero'},store.category?h('span',{class:'cat'},store.category):null,h('h1',{},store.name),h('div',{class:'info'},info.map(t=>h('span',{},t)))));
+  if(!items.length){app.append(h('div',{class:'empty'},'Esta loja ainda está montando o cardápio. Volte em breve!'));return}
+  const groups=new Map();items.forEach(i=>{if(!groups.has(i.category))groups.set(i.category,[]);groups.get(i.category).push(i)});
+  for(const [cat,list] of groups){
+    app.append(h('h2',{},cat));
+    list.forEach(i=>{const q=cart.get(i.id)||0;
+      app.append(h('div',{class:'item'},h('div',{},h('b',{},i.name),i.description?h('div',{class:'desc'},i.description):null,h('div',{class:'price'},money(i.price_cents))),
+        q?h('div',{class:'qty'},h('button',{type:'button','aria-label':'Tirar um '+i.name,onclick:()=>add(i.id,-1)},'−'),h('b',{},q),h('button',{type:'button','aria-label':'Adicionar um '+i.name,onclick:()=>add(i.id,1)},'+')):h('button',{class:'add',type:'button',onclick:()=>add(i.id,1)},'Adicionar')));
+    });
+  }
+  app.append(h('footer',{},'Feito com MicroFoodBR'));
+}
+function closeModal(){$('modal').classList.remove('open')}
+function openCheckout(){
+  const box=$('box');box.textContent='';
+  const name=h('input',{id:'cname',type:'text',maxlength:'120',autocomplete:'name',required:'required'});
+  const phone=h('input',{id:'cphone',type:'tel',inputmode:'numeric',maxlength:'15',placeholder:'(17) 99999-9999',autocomplete:'tel',required:'required'});
+  phone.addEventListener('input',()=>{phone.value=maskPhone(phone.value)});
+  const addr=h('input',{id:'caddr',type:'text',maxlength:'300',autocomplete:'street-address',placeholder:'Rua, número, bairro'});
+  const addrWrap=h('div',{},h('label',{for:'caddr'},'Endereço de entrega'),addr);
+  const notes=h('textarea',{id:'cnotes',maxlength:'300',rows:'2',placeholder:'Ex.: sem cebola, troco para 50'});
+  const trap=h('div',{class:'hp','aria-hidden':'true'},h('input',{id:'cweb',type:'text',tabindex:'-1',autocomplete:'off'}));
+  const err=h('div',{class:'err',role:'alert',id:'cerr'});
+  const seg=h('div',{class:'seg'});
+  const bE=h('button',{type:'button','aria-pressed':'true'},'Entrega'),bR=h('button',{type:'button','aria-pressed':'false'},'Retirar na loja');
+  const setF=v=>{fulfillment=v;bE.setAttribute('aria-pressed',String(v==='entrega'));bR.setAttribute('aria-pressed',String(v==='retirada'));addrWrap.hidden=v==='retirada'};
+  bE.addEventListener('click',()=>setF('entrega'));bR.addEventListener('click',()=>setF('retirada'));seg.append(bE,bR);setF(fulfillment);
+  const send=h('button',{class:'go',type:'button',style:'width:100%;margin-top:16px'},'Enviar pedido');
+  send.addEventListener('click',async()=>{
+    err.textContent='';send.disabled=true;send.textContent='Enviando…';
+    try{
+      const body={slug,customerName:name.value,customerPhone:phone.value,fulfillment,deliveryAddress:addr.value,notes:notes.value,website:$('cweb').value,items:[...cart].map(([menuItemId,quantity])=>({menuItemId,quantity}))};
+      const r=await fetch('/api/public/order',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+      const d=await r.json().catch(()=>({}));
+      if(!r.ok)throw new Error(d.error||'Não foi possível enviar o pedido. Tente de novo.');
+      done(d,{name:name.value,fulfillment,address:addr.value});
+    }catch(e){err.textContent=e.message;send.disabled=false;send.textContent='Enviar pedido'}
+  });
+  box.append(h('h2',{id:'m-title',style:'margin-top:0'},'Seu pedido'),
+    h('div',{class:'sum'},[...cart].map(([id,q])=>h('div',{},h('span',{},q+'× '+byId(id).name),h('b',{},money(byId(id).price_cents*q)))),h('div',{style:'font-size:20px;margin-top:6px'},h('b',{},'Total'),h('b',{},money(total())))),
+    seg,h('label',{for:'cname'},'Seu nome'),name,h('label',{for:'cphone'},'Seu WhatsApp'),phone,addrWrap,h('label',{for:'cnotes'},'Observações (se quiser)'),notes,trap,err,send,
+    h('button',{class:'ghost',type:'button',style:'width:100%;margin-top:10px',onclick:closeModal},'Voltar ao cardápio'));
+  $('modal').classList.add('open');name.focus();
+}
+function done(order,c){
+  const lines=[...cart].map(([id,q])=>`${q}x ${byId(id).name} — ${money(byId(id).price_cents*q)}`);
+  const text=[`Olá! Acabei de fazer o pedido nº ${order.id} pelo cardápio:`,...lines,`Total: ${money(order.totalCents)}`,c.fulfillment==='retirada'?'Vou retirar na loja.':`Entrega em: ${c.address}`,`Nome: ${c.name}`].join('\n');
+  const wa=String(store.whatsapp||'').replace(/\D/g,'');
+  const box=$('box');box.textContent='';
+  box.append(h('h2',{id:'m-title',style:'margin-top:0'},'Pedido enviado! ✔'),h('p',{style:'color:var(--muted)'},'Seu pedido nº '+order.id+' ('+money(order.totalCents)+') foi enviado para a loja.'),
+    wa.length>=10?h('a',{class:'wa',href:'https://wa.me/55'+wa+'?text='+encodeURIComponent(text),target:'_blank',rel:'noopener noreferrer'},'Avisar a loja no WhatsApp'):null,
+    h('button',{class:'ghost',type:'button',style:'width:100%;margin-top:10px',onclick:()=>{cart.clear();closeModal();renderMenu();renderBar();window.scrollTo({top:0})}},'Fazer outro pedido'));
+}
+$('send').addEventListener('click',openCheckout);
+$('modal').addEventListener('click',e=>{if(e.target===$('modal'))closeModal()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
+(async()=>{
+  try{
+    const r=await fetch('/api/public/store?slug='+encodeURIComponent(slug));
+    if(!r.ok){$('app').textContent='';$('app').append(h('div',{class:'empty'},r.status===404?'Loja não encontrada. Confira o link.':'Não foi possível carregar o cardápio. Tente de novo.'));return}
+    const d=await r.json();store=d.store;items=d.items;
+    document.body.dataset.theme=store.theme||'urbano';document.title=store.name+' — Cardápio';
+    renderMenu();renderBar();
+  }catch{$('app').textContent='';$('app').append(h('div',{class:'empty'},'Não foi possível carregar o cardápio. Tente de novo.'))}
 })();
-</script></body></html>
+</script>
+</body>
+</html>
