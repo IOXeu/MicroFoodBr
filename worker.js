@@ -187,8 +187,8 @@ async function merchantSession(request, env) {
 }
 
 const STORE_CATEGORIES = ['Hot dog', 'Pizza', 'Açaí', 'Marmita', 'Doceria', 'Lanches', 'Sorveteria', 'Restaurante', 'Salgados', 'Outro']
-// Modelos provisórios (os mesmos 4 estilos da vitrine de demonstração). Os modelos definitivos entram depois.
-const STORE_THEMES = ['urbano', 'caseiro', 'doce', 'forno']
+// 6 modelos de loja, cada um com layout próprio (ver public/loja/index.html)
+const STORE_THEMES = ['urbano', 'caseiro', 'doce', 'forno', 'fresco', 'festa']
 
 async function merchantStoreGet(request, env) {
   const session = await readMerchantSession(request, env)
@@ -556,7 +556,16 @@ function slugProblem(slug) {
 
 function slugFromName(name) {
   let base = String(name).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
-  base = base.slice(0, SLUG_MAX - 3).replace(/-+$/g, '')
+  // Endereço curto e comercial: tira palavras de ligação, mantém até 3 palavras e no máximo 20 letras
+  const ligacao = new Set(['de', 'do', 'da', 'dos', 'das', 'e', 'o', 'a', 'os', 'as', 'no', 'na', 'em', 'para', 'por', 'com'])
+  const palavras = base.split('-').filter(Boolean)
+  const uteis = palavras.filter((p) => !ligacao.has(p))
+  base = ''
+  for (const p of (uteis.length ? uteis : palavras).slice(0, 3)) {
+    const next = base ? `${base}-${p}` : p
+    if (next.length > 20) { if (!base) base = p.slice(0, 20); break }
+    base = next
+  }
   if (base.length < SLUG_MIN || RESERVED_SLUGS.has(base)) base = `${base || 'minha'}-loja`
   return base
 }
