@@ -63,7 +63,7 @@ button{font:inherit;cursor:pointer}
       <h2 style="margin-top:10px">Modelo da sua loja</h2>
       <p class="hint">Escolha o visual. Você pode trocar depois, sem perder nada.</p>
       <div id="themes" class="themes" role="radiogroup" aria-label="Modelo da loja"></div>
-      <p class="soon">Novos modelos chegam em breve.</p>
+      
       <button id="save" class="btn" type="submit" style="margin-top:14px">Salvar minha loja</button>
       <div id="msg" class="msg" role="status" aria-live="polite"></div>
     </form>
@@ -75,7 +75,9 @@ const THEME_INFO={
   urbano:{title:'Urbano & artesanal',hint:'Contraste forte, faixa e cards',img:'/img/hamburguer.jpg'},
   caseiro:{title:'Receitas & afeto',hint:'Moldura de receita e papel pautado',img:'/img/receitas.jpg'},
   doce:{title:'Confeitaria delicada',hint:'Capa central, curvas e molduras',img:'/img/confeitaria.jpg'},
-  forno:{title:'Cantina de bairro',hint:'Faixa de cantina e linhas clássicas',img:'/img/cantina.jpg'}
+  forno:{title:'Cantina de bairro',hint:'Faixa de cantina e linhas clássicas',img:'/img/cantina.jpg'},
+  fresco:{title:'Fresco & saudável',hint:'Verde vivo e cards em grade',bg:'linear-gradient(135deg,#2f9e44,#94d82d)'},
+  festa:{title:'Festa & açaí',hint:'Roxo, amarelo e cards inclinados',bg:'repeating-linear-gradient(45deg,#ffd43b 0 14px,#ff6b6b 14px 28px)'}
 };
 function say(t,err){$('msg').textContent=t;$('msg').className='msg'+(err?' err':'')}
 function maskPhone(v){const d=v.replace(/\D/g,'').slice(0,11);if(d.length>7)return `(${d.slice(0,2)}) ${d.slice(2,d.length>10?7:6)}-${d.slice(d.length>10?7:6)}`;if(d.length>2)return `(${d.slice(0,2)}) ${d.slice(2)}`;return d}
@@ -91,7 +93,7 @@ function buildThemes(ids,selected){
     const label=document.createElement('label');label.className='theme';
     const input=document.createElement('input');input.type='radio';input.name='theme';input.value=id;if(id===selected)input.checked=true;
     label.appendChild(input);
-    if(info.img){const img=document.createElement('img');img.src=info.img;img.alt='';img.loading='lazy';label.appendChild(img)}
+    if(info.img){const img=document.createElement('img');img.src=info.img;img.alt='';img.loading='lazy';label.appendChild(img)}else if(info.bg){const sw=document.createElement('div');sw.style.cssText='height:100px;background:'+info.bg;label.appendChild(sw)}
     const b=document.createElement('b');b.textContent=info.title;label.appendChild(b);
     const s=document.createElement('small');s.textContent=info.hint;label.appendChild(s);
     box.appendChild(label);
