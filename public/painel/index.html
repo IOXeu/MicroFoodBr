@@ -14,17 +14,17 @@
     <div class="card">
       <h1 id="title"></h1>
       <p id="trial"></p>
-      <div id="today" class="pill" style="margin-bottom:6px"></div>
+      <div id="today" class="pill" style="margin-bottom:6px" hidden></div>
       <div id="empty-warn" class="pill warn" hidden>Seu cardápio está vazio: cadastre seus produtos.</div>
-      <div class="linkbox"><span>Link da sua loja:</span><code id="store-link"></code><button id="copy" class="btn small" type="button">Copiar link</button><a id="open-store" class="btn small orange" target="_blank" rel="noopener">Abrir minha loja</a></div>
+      <div class="linkbox"><span>Link da sua loja:</span><code id="store-link"></code><button id="copy" class="btn small" type="button">Copiar link</button><a id="share" class="btn small" style="background:#1f9d55" target="_blank" rel="noopener noreferrer">Enviar no WhatsApp</a><a id="open-store" class="btn small orange" target="_blank" rel="noopener">Abrir minha loja</a></div>
       <div id="copy-msg" class="msg" role="status" aria-live="polite"></div>
     </div>
     <div class="tiles">
-      <a class="tile main" href="/painel/caixa/"><b>Caixa</b><span>Registrar uma venda agora</span></a>
+      <a class="tile main" href="/painel/caixa.html"><b>Caixa</b><span>Registrar uma venda agora</span></a>
       <a class="tile" href="/painel/pedidos/"><b>Pedidos</b><span>Acompanhar e atualizar</span><i id="open-count" class="badge" hidden></i></a>
-      <a class="tile" href="/painel/cardapio/"><b>Cardápio</b><span>Produtos e preços</span></a>
-      <a class="tile" href="/painel/vendas/"><b>Vendas</b><span>Quanto entrou e o que mais sai</span></a>
-      <a class="tile" href="/painel/loja/"><b>Dados da loja</b><span>Nome, horário, modelo</span></a>
+      <a class="tile" href="/painel/cardapio.html"><b>Cardápio</b><span>Produtos e preços</span></a>
+      <a class="tile" href="/painel/vendas.html"><b>Vendas</b><span>Quanto entrou e o que mais sai</span></a>
+      <a class="tile" href="/painel/minha-loja.html"><b>Dados da loja</b><span>Nome, horário, modelo</span></a>
     </div>
   </div>
 </div>
@@ -33,17 +33,19 @@
 (async()=>{
   try{
     const {store}=await api('/api/merchant/store');
-    const link=location.origin+'/l/'+store.slug;
+    const link=location.origin+'/'+store.slug;
     $('title').textContent='Olá, '+store.businessName+'!';
     const d=new Date(store.trialEndsAt);
     $('trial').textContent=isNaN(d)?'':'Seu teste grátis vai até '+d.toLocaleDateString('pt-BR')+'.';
-    $('store-link').textContent=link;$('open-store').href=link;
+    $('store-link').textContent=link.replace(/^https?:\/\//,'');$('open-store').href=link;$('share').href='https://wa.me/?text='+encodeURIComponent('Peça no '+store.businessName+': '+link);
     $('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(link);say($('copy-msg'),'Link copiado!')}catch{say($('copy-msg'),'Não consegui copiar. Segure o dedo sobre o link e copie.',true)}});
     $('loading').hidden=true;$('content').hidden=false;
-    const [sum,ord,menu]=await Promise.all([api('/api/merchant/summary?range=today'),api('/api/merchant/orders'),api('/api/merchant/menu')]);
-    $('today').textContent='Hoje: '+money(sum.totalCents)+' em '+sum.orders+(sum.orders===1?' pedido':' pedidos');
-    if(ord.orders.length){$('open-count').textContent=ord.orders.length;$('open-count').hidden=false}
-    $('empty-warn').hidden=menu.items.length>0;
+    try{
+      const [sum,ord,menu]=await Promise.all([api('/api/merchant/summary?range=today'),api('/api/merchant/orders'),api('/api/merchant/menu')]);
+      $('today').textContent='Hoje: '+money(sum.totalCents)+' em '+sum.orders+(sum.orders===1?' pedido':' pedidos');$('today').hidden=false;
+      if(ord.orders.length){$('open-count').textContent=ord.orders.length;$('open-count').hidden=false}
+      $('empty-warn').hidden=menu.items.length>0;
+    }catch(e){$('today').textContent='Não foi possível carregar o resumo: '+e.message;$('today').className='pill bad';$('today').hidden=false}
   }catch(e){if($('loading')&&!$('loading').hidden)$('loading').textContent='Não foi possível carregar. Tente de novo em instantes.'}
 })();
 </script>

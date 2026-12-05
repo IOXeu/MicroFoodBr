@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Vendas — MicroFoodBR</title>
+<link rel="stylesheet" href="/painel/estilo.css">
+</head>
+<body>
+<div class="shell">
+  <header class="top"><a class="brand" href="/painel/"><span>M</span>microfoodbr</a><div class="top-actions"><a class="ghost" href="/painel/">← Painel</a><button id="logout" class="ghost" type="button">Sair</button></div></header>
+  <div class="card" style="margin-top:0">
+    <h1>Vendas</h1>
+    <p>O que entrou na sua loja. Pedidos cancelados não entram na conta.</p>
+    <div class="tabs" role="group" aria-label="Período"><button data-r="today" class="tab" aria-pressed="true" type="button">Hoje</button><button data-r="7d" class="tab" aria-pressed="false" type="button">Últimos 7 dias</button><button data-r="30d" class="tab" aria-pressed="false" type="button">Últimos 30 dias</button></div>
+    <div id="msg" class="msg" role="status" aria-live="polite"></div>
+  </div>
+  <div id="out"></div>
+</div>
+<script src="/painel/comum.js"></script>
+<script>
+function section(title,rows,empty){return h('div',{class:'card'},h('h2',{},title),rows.length?rows:h('div',{class:'hint'},empty))}
+async function load(range){
+  try{
+    const s=await api('/api/merchant/summary?range='+range);const o=$('out');o.textContent='';
+    o.append(h('div',{class:'kpis'},
+      h('div',{class:'kpi'},h('small',{},'Total vendido'),h('b',{},money(s.totalCents))),
+      h('div',{class:'kpi'},h('small',{},'Pedidos'),h('b',{},s.orders)),
+      h('div',{class:'kpi'},h('small',{},'Valor médio por pedido'),h('b',{},money(s.averageTicketCents))),
+      h('div',{class:'kpi'},h('small',{},'Já recebido'),h('b',{},money(s.receivedCents))),
+      h('div',{class:'kpi'},h('small',{},'A receber'),h('b',{style:s.toReceiveCents?'color:#8a5a00':''},money(s.toReceiveCents))),
+      h('div',{class:'kpi'},h('small',{},'Cancelados'),h('b',{},s.cancelled))));
+    o.append(section('Recebido por forma de pagamento',s.byPayment.map(p=>h('div',{class:'row'},h('span',{},(PAY_LABEL[p.key]||p.key)+' ('+p.orders+')'),h('b',{},money(p.totalCents)))),'Nada recebido neste período.'));
+    o.append(section('De onde vieram as vendas',s.bySource.map(p=>h('div',{class:'row'},h('span',{},(SOURCE_LABEL[p.key]||p.key)+' ('+p.orders+')'),h('b',{},money(p.totalCents)))),'Nenhuma venda neste período.'));
+    o.append(section('Produtos que mais saem',s.top.map((p,i)=>h('div',{class:'row'},h('span',{},(i+1)+'. '+p.name+' — '+p.quantity+(p.quantity===1?' unidade':' unidades')),h('b',{},money(p.totalCents)))),'Nenhuma venda neste período.'));
+  }catch(e){say($('msg'),e.message,true)}
+}
+document.querySelectorAll('[data-r]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-r]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));load(b.dataset.r)}));
+load('today');
+</script>
+</body>
+</html>
