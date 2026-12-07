@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS merchants (
   -- Dados da loja (já aplicados no banco D1 em 24/11/2026; mantidos aqui como documentação).
   -- As tabelas merchant_photos e merchant_photo_swaps também existem no banco e ainda serão documentadas aqui.
   theme TEXT,
+  skin INTEGER NOT NULL DEFAULT 1,
   category TEXT,
   logo_url TEXT,
   cover_url TEXT,

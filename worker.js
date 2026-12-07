@@ -187,14 +187,34 @@ async function merchantSession(request, env) {
 }
 
 const STORE_CATEGORIES = ['Hot dog', 'Pizza', 'Açaí', 'Marmita', 'Doceria', 'Lanches', 'Sorveteria', 'Restaurante', 'Salgados', 'Outro']
-// Modelos provisórios (os mesmos 4 estilos da vitrine de demonstração). Os modelos definitivos entram depois.
-const STORE_THEMES = ['urbano', 'caseiro', 'doce', 'forno']
+// Loja = 1 estrutura (como o cardápio é organizado) + 1 estilo (cores e tipografia): 6 x 8 = 48 combinações.
+// No banco D1 a estrutura é o número 1 a 6 (coluna theme INTEGER) e o estilo é o número 1 a 8 (coluna skin, criada sozinha).
+const STORE_LAYOUTS = ['lista', 'grade', 'receita', 'faixa', 'vitrine', 'compacto']
+const STORE_SKINS = ['urbano', 'caseiro', 'doce', 'cantina', 'fresco', 'festa', 'sushi', 'brasa']
+const layoutToNumber = (name) => { const i = STORE_LAYOUTS.indexOf(name); return i >= 0 ? i + 1 : 1 }
+const layoutToName = (num) => STORE_LAYOUTS[Number(num) - 1] || STORE_LAYOUTS[0]
+const skinToNumber = (name) => { const i = STORE_SKINS.indexOf(name); return i >= 0 ? i + 1 : 1 }
+const skinToName = (num) => STORE_SKINS[Number(num) - 1] || STORE_SKINS[0]
+let skinColumnReady = false
+async function ensureSkinColumn(env) {
+  if (skinColumnReady) return true
+  try {
+    const { results } = await env.DB.prepare('PRAGMA table_info(merchants)').all()
+    if (!(results || []).some((c) => c.name === 'skin')) await env.DB.prepare('ALTER TABLE merchants ADD COLUMN skin INTEGER NOT NULL DEFAULT 1').run()
+    skinColumnReady = true
+    return true
+  } catch (err) {
+    console.error('Falha ao preparar a coluna de estilo:', err)
+    return false
+  }
+}
 
 async function merchantStoreGet(request, env) {
   const session = await readMerchantSession(request, env)
   if (!session) return error('Não autorizado', 401)
+  const skinOk = await ensureSkinColumn(env)
   const row = await env.DB.prepare(`
-    SELECT business_name, slug, category, theme, delivery_time, opening_days, opening_hours, phone, cep, city, state, trial_ends_at, status
+    SELECT business_name, slug, category, theme${skinOk ? ', skin' : ''}, delivery_time, opening_days, opening_hours, phone, cep, city, state, trial_ends_at, status
     FROM merchants WHERE id = ?
   `).bind(session.mid).first()
   if (!row || row.status === 'suspended' || row.status === 'cancelled') return error('Não autorizado', 401)
@@ -203,7 +223,8 @@ async function merchantStoreGet(request, env) {
       businessName: row.business_name || '',
       slug: row.slug || '',
       category: row.category || '',
-      theme: row.theme || '',
+      layout: layoutToName(row.theme),
+      skin: skinToName(row.skin),
       deliveryTime: row.delivery_time || '',
       openingDays: row.opening_days || '',
       openingHours: row.opening_hours || '',
@@ -213,7 +234,7 @@ async function merchantStoreGet(request, env) {
       state: row.state || '',
       trialEndsAt: row.trial_ends_at,
     },
-    options: { categories: STORE_CATEGORIES, themes: STORE_THEMES },
+    options: { categories: STORE_CATEGORIES, layouts: STORE_LAYOUTS, skins: STORE_SKINS },
   })
 }
 
@@ -225,16 +246,18 @@ async function merchantStoreSave(request, env) {
   try { body = await readJson(request, 8_192) } catch { return error('Solicitação inválida') }
   const businessName = cleanString(body?.businessName, 120)
   const category = cleanString(body?.category, 40)
-  const theme = cleanString(body?.theme, 40)
-  const deliveryTime = cleanString(body?.deliveryTime, 60)
-  const openingDays = cleanString(body?.openingDays, 100)
-  const openingHours = cleanString(body?.openingHours, 100)
+  const layout = cleanString(body?.layout, 40)
+  const skin = cleanString(body?.skin, 40)
+  const deliveryTime = cleanString(body?.deliveryTime, 40)
+  const openingDays = cleanString(body?.openingDays, 80)
+  const openingHours = cleanString(body?.openingHours, 80)
   const phone = String(body?.phone ?? '').replace(/\D/g, '')
   const cep = String(body?.cep ?? '').replace(/\D/g, '')
   const slug = cleanString(body?.slug, 60).toLowerCase()
   if (!businessName) return error('Informe o nome da loja', 422)
   if (category && !STORE_CATEGORIES.includes(category)) return error('Escolha um tipo de comida da lista', 422)
-  if (theme && !STORE_THEMES.includes(theme)) return error('Escolha um modelo da lista', 422)
+  if (layout && !STORE_LAYOUTS.includes(layout)) return error('Escolha uma estrutura da lista', 422)
+  if (skin && !STORE_SKINS.includes(skin)) return error('Escolha um estilo da lista', 422)
   if (!/^\d{10,11}$/.test(phone)) return error('Informe o WhatsApp com DDD, só números (10 ou 11 dígitos)', 422)
   if (!/^\d{8}$/.test(cep)) return error('Informe o CEP com 8 números', 422)
   if (slug) {
@@ -252,12 +275,13 @@ async function merchantStoreSave(request, env) {
     }
   }
   try {
+    const skinOk = await ensureSkinColumn(env)
     await env.DB.prepare(`
       UPDATE merchants
-      SET business_name = ?, category = ?, theme = ?, delivery_time = ?, opening_days = ?, opening_hours = ?,
+      SET business_name = ?, category = ?, theme = ?, ${skinOk ? 'skin = ?,' : ''} delivery_time = ?, opening_days = ?, opening_hours = ?,
           phone = ?, cep = ?, updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
-    `).bind(businessName, category || null, theme || null, deliveryTime || null, openingDays || null, openingHours || null, phone, cep, session.mid).run()
+    `).bind(businessName, category || null, layoutToNumber(layout), ...(skinOk ? [skinToNumber(skin)] : []), deliveryTime || null, openingDays || null, openingHours || null, phone, cep, session.mid).run()
     return json({ ok: true })
   } catch (err) {
     console.error('Falha ao salvar dados da loja:', err)
@@ -288,14 +312,124 @@ async function requireMerchant(request, env) {
   return { merchant }
 }
 
+// ===== Fotos dos produtos (guardadas no D1 como BLOB; a foto já chega reduzida pelo painel) =====
+const MAX_PHOTOS = 20          // fotos ativas por loja
+const MAX_PHOTO_SWAPS = 6      // trocas (ou remoções) por mês por loja
+const MAX_PHOTO_BYTES = 200_000
+let photoSchemaReady = false
+
+// Cria no banco só as colunas de foto que faltam em menu_items (as trocas usam a tabela merchant_photo_swaps, que já existe)
+async function ensurePhotoSchema(env) {
+  if (photoSchemaReady) return true
+  try {
+    const { results } = await env.DB.prepare('PRAGMA table_info(menu_items)').all()
+    const have = new Set((results || []).map((c) => c.name))
+    for (const [col, type] of [['image_blob', 'BLOB'], ['image_mime', 'TEXT'], ['image_updated_at', 'TEXT']]) {
+      if (!have.has(col)) await env.DB.prepare(`ALTER TABLE menu_items ADD COLUMN ${col} ${type}`).run()
+    }
+    photoSchemaReady = true
+    return true
+  } catch (err) {
+    console.error('Falha ao preparar o banco para fotos:', err)
+    return false
+  }
+}
+
+function imageKind(bytes) {
+  if (bytes.length > 3 && bytes[0] === 0xFF && bytes[1] === 0xD8 && bytes[2] === 0xFF) return 'image/jpeg'
+  if (bytes.length > 4 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4E && bytes[3] === 0x47) return 'image/png'
+  if (bytes.length > 12 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) return 'image/webp'
+  return ''
+}
+
+async function photoStats(env, merchantId) {
+  const month = new Date().toISOString().slice(0, 7)
+  const used = await env.DB.prepare('SELECT COUNT(*) AS n FROM menu_items WHERE merchant_id = ? AND image_blob IS NOT NULL').bind(merchantId).first()
+  const q = await env.DB.prepare('SELECT swaps FROM merchant_photo_swaps WHERE merchant_id = ? AND month = ?').bind(merchantId, month).first()
+  return { used: Number(used?.n || 0), limit: MAX_PHOTOS, swapsUsed: Number(q?.swaps || 0), swapsLimit: MAX_PHOTO_SWAPS }
+}
+
+const countSwapSql = `
+  INSERT INTO merchant_photo_swaps (merchant_id, month, swaps) VALUES (?, ?, 1)
+  ON CONFLICT(merchant_id, month) DO UPDATE SET swaps = swaps + 1`
+
+async function merchantPhotoSave(request, env, url) {
+  if (!sameOrigin(request)) return error('Origem não autorizada', 403)
+  const auth = await requireMerchant(request, env)
+  if (auth.response) return auth.response
+  const id = Number(url.searchParams.get('id'))
+  if (!Number.isInteger(id) || id < 1) return error('Produto inválido', 422)
+  if (Number(request.headers.get('content-length') || 0) > MAX_PHOTO_BYTES) return error('Foto muito grande. Tente outra', 413)
+  const buf = await request.arrayBuffer()
+  if (!buf.byteLength || buf.byteLength > MAX_PHOTO_BYTES) return error('Foto muito grande. Tente outra', 413)
+  const bytes = new Uint8Array(buf)
+  const mime = imageKind(bytes)
+  if (!mime) return error('Envie uma foto JPG, PNG ou WebP', 415)
+  if (!await ensurePhotoSchema(env)) return error('Não foi possível preparar as fotos. Tente de novo em instantes', 500)
+  const item = await env.DB.prepare('SELECT id, (image_blob IS NOT NULL) AS has FROM menu_items WHERE id = ? AND merchant_id = ?').bind(id, auth.merchant.id).first()
+  if (!item) return error('Produto não encontrado', 404)
+  const stats = await photoStats(env, auth.merchant.id)
+  const replacing = Boolean(item.has)
+  if (!replacing && stats.used >= MAX_PHOTOS) return error(`Sua loja já tem ${MAX_PHOTOS} fotos, que é o limite. Tire uma foto de outro produto para colocar esta`, 422)
+  if (replacing && stats.swapsUsed >= MAX_PHOTO_SWAPS) return error(`Você já trocou ${MAX_PHOTO_SWAPS} fotos neste mês. Novas trocas só no mês que vem`, 422)
+  try {
+    const statements = [env.DB.prepare('UPDATE menu_items SET image_blob = ?, image_mime = ?, image_updated_at = CURRENT_TIMESTAMP WHERE id = ? AND merchant_id = ?').bind(buf, mime, id, auth.merchant.id)]
+    if (replacing) statements.push(env.DB.prepare(countSwapSql).bind(auth.merchant.id, new Date().toISOString().slice(0, 7)))
+    await env.DB.batch(statements)
+    return json({ ok: true, photos: await photoStats(env, auth.merchant.id) })
+  } catch (err) {
+    console.error('Falha ao salvar foto:', err)
+    return error('Não foi possível salvar a foto', 500)
+  }
+}
+
+async function merchantPhotoDelete(request, env) {
+  if (!sameOrigin(request)) return error('Origem não autorizada', 403)
+  const auth = await requireMerchant(request, env)
+  if (auth.response) return auth.response
+  let body
+  try { body = await readJson(request, 1_024) } catch { return error('Solicitação inválida') }
+  const id = Number(body?.id)
+  if (!Number.isInteger(id) || id < 1) return error('Produto inválido', 422)
+  if (!await ensurePhotoSchema(env)) return error('Não foi possível preparar as fotos. Tente de novo em instantes', 500)
+  const item = await env.DB.prepare('SELECT (image_blob IS NOT NULL) AS has FROM menu_items WHERE id = ? AND merchant_id = ?').bind(id, auth.merchant.id).first()
+  if (!item) return error('Produto não encontrado', 404)
+  if (!item.has) return json({ ok: true, photos: await photoStats(env, auth.merchant.id) })
+  const stats = await photoStats(env, auth.merchant.id)
+  if (stats.swapsUsed >= MAX_PHOTO_SWAPS) return error(`Você já usou as ${MAX_PHOTO_SWAPS} trocas deste mês. Tente de novo no mês que vem`, 422)
+  try {
+    await env.DB.batch([
+      env.DB.prepare('UPDATE menu_items SET image_blob = NULL, image_mime = NULL, image_updated_at = NULL WHERE id = ? AND merchant_id = ?').bind(id, auth.merchant.id),
+      env.DB.prepare(countSwapSql).bind(auth.merchant.id, new Date().toISOString().slice(0, 7)),
+    ])
+    return json({ ok: true, photos: await photoStats(env, auth.merchant.id) })
+  } catch (err) {
+    console.error('Falha ao remover foto:', err)
+    return error('Não foi possível remover a foto', 500)
+  }
+}
+
+async function publicPhoto(env, id) {
+  if (!await ensurePhotoSchema(env)) return error('Foto não encontrada', 404)
+  const row = await env.DB.prepare(`
+    SELECT p.image_blob, p.image_mime FROM menu_items p JOIN merchants m ON m.id = p.merchant_id
+    WHERE p.id = ? AND m.status = 'active' AND p.image_blob IS NOT NULL
+  `).bind(id).first()
+  if (!row) return error('Foto não encontrada', 404)
+  return new Response(new Uint8Array(row.image_blob), {
+    headers: { 'content-type': row.image_mime, 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff' },
+  })
+}
+
 async function merchantMenuList(request, env) {
   const auth = await requireMerchant(request, env)
   if (auth.response) return auth.response
+  const photosOk = await ensurePhotoSchema(env)
   const { results } = await env.DB.prepare(`
-    SELECT id, name, description, category, price_cents, available, ${PHOTO_ID_SQL} AS photo_id, ${PHOTO_VERSION_SQL} AS photo_v FROM menu_items
+    SELECT id, name, description, category, price_cents, available${photosOk ? ', (image_blob IS NOT NULL) AS has_photo, image_updated_at' : ''} FROM menu_items
     WHERE merchant_id = ? ORDER BY category, name LIMIT 300
   `).bind(auth.merchant.id).all()
-  return json({ items: results, categories: MENU_CATEGORIES })
+  return json({ items: results, categories: MENU_CATEGORIES, photos: photosOk ? await photoStats(env, auth.merchant.id) : null })
 }
 
 async function merchantMenuSave(request, env) {
@@ -357,10 +491,7 @@ async function merchantMenuDelete(request, env) {
   const id = Number(body?.id)
   if (!Number.isInteger(id) || id < 1) return error('Solicitação inválida', 422)
   try {
-    const [, res] = await env.DB.batch([
-      env.DB.prepare('DELETE FROM merchant_photos WHERE menu_item_id = ? AND merchant_id = ?').bind(id, auth.merchant.id),
-      env.DB.prepare('DELETE FROM menu_items WHERE id = ? AND merchant_id = ?').bind(id, auth.merchant.id),
-    ])
+    const res = await env.DB.prepare('DELETE FROM menu_items WHERE id = ? AND merchant_id = ?').bind(id, auth.merchant.id).run()
     if (!res.meta?.changes) return error('Produto não encontrado', 404)
     return json({ ok: true })
   } catch (err) {
@@ -368,61 +499,6 @@ async function merchantMenuDelete(request, env) {
     console.error('Falha ao excluir produto:', err)
     return error('Não foi possível excluir o produto', 500)
   }
-}
-
-// Foto do produto: o painel já manda a imagem reduzida (JPEG, ~600 px). Fica guardada no D1.
-async function merchantPhotoSave(request, env) {
-  if (!sameOrigin(request)) return error('Origem não autorizada', 403)
-  const auth = await requireMerchant(request, env)
-  if (auth.response) return auth.response
-  let body
-  try { body = await readJson(request, MAX_PHOTO_CHARS + 2_000) } catch { return error('Foto muito grande ou inválida', 413) }
-  const itemId = Number(body?.menuItemId)
-  const data = String(body?.data ?? '').replace(/^data:image\/jpeg;base64,/, '')
-  if (!Number.isInteger(itemId) || itemId < 1) return error('Produto inválido', 422)
-  if (!data || data.length > MAX_PHOTO_CHARS || !data.startsWith('/9j/') || !/^[A-Za-z0-9+/=]+$/.test(data)) {
-    return error('Foto inválida ou pesada demais. Tente outra foto', 422)
-  }
-  const mid = auth.merchant.id
-  try {
-    const item = await env.DB.prepare('SELECT id FROM menu_items WHERE id = ? AND merchant_id = ?').bind(itemId, mid).first()
-    if (!item) return error('Produto não encontrado', 404)
-    const existing = await env.DB.prepare(`SELECT id FROM merchant_photos WHERE merchant_id = ? AND menu_item_id = ? AND kind = 'produto'`).bind(mid, itemId).first()
-    const key = `d1/${mid}/${itemId}/${Date.now()}`
-    if (existing) {
-      const month = new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 7)
-      const row = await env.DB.prepare('SELECT swaps FROM merchant_photo_swaps WHERE merchant_id = ? AND month = ?').bind(mid, month).first()
-      if (Number(row?.swaps || 0) >= MAX_PHOTO_SWAPS_PER_MONTH) {
-        return error(`Você já trocou ${MAX_PHOTO_SWAPS_PER_MONTH} fotos neste mês. Tente de novo no mês que vem`, 422)
-      }
-      await env.DB.batch([
-        env.DB.prepare('UPDATE merchant_photos SET data = ?, object_key = ?, created_at = CURRENT_TIMESTAMP WHERE id = ?').bind(data, key, existing.id),
-        row
-          ? env.DB.prepare('UPDATE merchant_photo_swaps SET swaps = swaps + 1 WHERE merchant_id = ? AND month = ?').bind(mid, month)
-          : env.DB.prepare('INSERT INTO merchant_photo_swaps (merchant_id, month, swaps) VALUES (?, ?, 1)').bind(mid, month),
-      ])
-      return json({ ok: true, id: existing.id })
-    }
-    const count = await env.DB.prepare('SELECT COUNT(*) AS n FROM merchant_photos WHERE merchant_id = ?').bind(mid).first()
-    if (Number(count?.n || 0) >= MAX_PHOTOS) return error(`Sua loja chegou ao limite de ${MAX_PHOTOS} fotos`, 422)
-    const res = await env.DB.prepare(`INSERT INTO merchant_photos (merchant_id, kind, menu_item_id, object_key, data) VALUES (?, 'produto', ?, ?, ?)`).bind(mid, itemId, key, data).run()
-    return json({ ok: true, id: res.meta.last_row_id }, 201)
-  } catch (err) {
-    console.error('Falha ao salvar foto:', err)
-    return error('Não foi possível salvar a foto', 500)
-  }
-}
-
-// Entrega a foto (público: a vitrine da loja usa). O endereço leva ?v= para o navegador guardar em cache.
-async function publicPhoto(url, env) {
-  const id = Number(url.searchParams.get('id'))
-  if (!Number.isInteger(id) || id < 1) return error('Foto não encontrada', 404)
-  const row = await env.DB.prepare('SELECT data FROM merchant_photos WHERE id = ? AND data IS NOT NULL').bind(id).first()
-  if (!row) return error('Foto não encontrada', 404)
-  const bin = atob(row.data)
-  const bytes = new Uint8Array(bin.length)
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
-  return new Response(bytes, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' } })
 }
 
 // Venda lançada pelo próprio lojista (balcão ou WhatsApp): já entra como entregue e paga.
@@ -537,20 +613,22 @@ async function merchantSummary(request, env, url) {
 async function publicStore(url, env) {
   const slug = cleanString(url.searchParams.get('slug'), 80).toLowerCase()
   if (!/^[a-z0-9-]+$/.test(slug)) return error('Loja não encontrada', 404)
+  const skinOk = await ensureSkinColumn(env)
   const m = await env.DB.prepare(`
-    SELECT id, business_name, category, theme, delivery_time, opening_days, opening_hours, phone, city, state, status
+    SELECT id, business_name, category, theme${skinOk ? ', skin' : ''}, delivery_time, opening_days, opening_hours, phone, city, state, status
     FROM merchants WHERE slug = ?
   `).bind(slug).first()
   if (!m || m.status !== 'active') return error('Loja não encontrada', 404)
+  const photosOk = await ensurePhotoSchema(env)
   const { results } = await env.DB.prepare(`
-    SELECT id, name, description, category, price_cents, ${PHOTO_ID_SQL} AS photo_id, ${PHOTO_VERSION_SQL} AS photo_v FROM menu_items
+    SELECT id, name, description, category, price_cents${photosOk ? ', (image_blob IS NOT NULL) AS has_photo, image_updated_at' : ''} FROM menu_items
     WHERE merchant_id = ? AND available = 1 ORDER BY category, name LIMIT 300
   `).bind(m.id).all()
   let onlinePayment = false
   try { onlinePayment = !!(await env.DB.prepare('SELECT 1 AS ok FROM merchant_mp WHERE merchant_id = ?').bind(m.id).first()) } catch { /* tabela ainda não criada */ }
   return json({
     store: {
-      name: m.business_name, category: m.category || '', theme: m.theme || 'urbano', deliveryTime: m.delivery_time || '',
+      name: m.business_name, category: m.category || '', layout: layoutToName(m.theme), skin: skinToName(m.skin), deliveryTime: m.delivery_time || '',
       openingDays: m.opening_days || '', openingHours: m.opening_hours || '', whatsapp: m.phone || '', city: m.city, state: m.state,
       onlinePayment,
     },
@@ -626,7 +704,16 @@ function slugProblem(slug) {
 
 function slugFromName(name) {
   let base = String(name).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
-  base = base.slice(0, SLUG_MAX - 3).replace(/-+$/g, '')
+  // Endereço curto e comercial: tira palavras de ligação, mantém até 3 palavras e no máximo 20 letras
+  const ligacao = new Set(['de', 'do', 'da', 'dos', 'das', 'e', 'o', 'a', 'os', 'as', 'no', 'na', 'em', 'para', 'por', 'com'])
+  const palavras = base.split('-').filter(Boolean)
+  const uteis = palavras.filter((p) => !ligacao.has(p))
+  base = ''
+  for (const p of (uteis.length ? uteis : palavras).slice(0, 3)) {
+    const next = base ? `${base}-${p}` : p
+    if (next.length > 20) { if (!base) base = p.slice(0, 20); break }
+    base = next
+  }
   if (base.length < SLUG_MIN || RESERVED_SLUGS.has(base)) base = `${base || 'minha'}-loja`
   return base
 }
@@ -850,11 +937,6 @@ const MENU_CATEGORIES = ['Lanches', 'Pizzas', 'Porções', 'Marmitas', 'Açaí',
 const OPEN_STATUSES = ['pending', 'confirmed', 'preparing', 'ready']
 const PAYMENT_METHODS = ['dinheiro', 'pix', 'cartao']
 const MAX_MENU_ITEMS = 200
-const MAX_PHOTOS = 32
-const MAX_PHOTO_SWAPS_PER_MONTH = 12
-const MAX_PHOTO_CHARS = 120_000
-const PHOTO_ID_SQL = `(SELECT p.id FROM merchant_photos p WHERE p.menu_item_id = menu_items.id AND p.kind = 'produto' AND p.data IS NOT NULL ORDER BY p.id DESC LIMIT 1)`
-const PHOTO_VERSION_SQL = `(SELECT p.created_at FROM merchant_photos p WHERE p.menu_item_id = menu_items.id AND p.kind = 'produto' AND p.data IS NOT NULL ORDER BY p.id DESC LIMIT 1)`
 
 // Cria o pedido e os itens. Os preços SEMPRE vêm do banco, nunca do navegador.
 async function placeOrder(env, o) {
@@ -1452,10 +1534,12 @@ export default {
       if (path === '/api/merchant/store' && request.method === 'POST') return await merchantStoreSave(request, env)
       if (path === '/api/merchant/menu' && request.method === 'GET') return await merchantMenuList(request, env)
       if (path === '/api/merchant/menu' && request.method === 'POST') return await merchantMenuSave(request, env)
+      if (path === '/api/merchant/menu/photo' && request.method === 'POST') return await merchantPhotoSave(request, env, url)
+      if (path === '/api/merchant/menu/photo/delete' && request.method === 'POST') return await merchantPhotoDelete(request, env)
+      const photoMatch = path.match(/^\/api\/photo\/(\d+)$/)
+      if (photoMatch && request.method === 'GET') return await publicPhoto(env, Number(photoMatch[1]))
       if (path === '/api/merchant/menu/toggle' && request.method === 'POST') return await merchantMenuToggle(request, env)
       if (path === '/api/merchant/menu/delete' && request.method === 'POST') return await merchantMenuDelete(request, env)
-      if (path === '/api/merchant/photo' && request.method === 'POST') return await merchantPhotoSave(request, env)
-      if (path === '/api/photo' && request.method === 'GET') return await publicPhoto(url, env)
       if (path === '/api/merchant/sale' && request.method === 'POST') return await merchantSale(request, env)
       if (path === '/api/merchant/orders' && request.method === 'GET') return await merchantOrdersList(request, env, url)
       if (path === '/api/merchant/orders/update' && request.method === 'POST') return await merchantOrderUpdate(request, env)
