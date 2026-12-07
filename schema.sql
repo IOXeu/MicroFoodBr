@@ -88,6 +88,9 @@ CREATE TABLE IF NOT EXISTS orders (
   source TEXT NOT NULL DEFAULT 'site',
   payment_method TEXT,
   paid INTEGER NOT NULL DEFAULT 0,
+  -- Pagamento online (Mercado Pago do lojista). Em bancos já existentes, aplique migracao-pagamento.sql.
+  online_pay INTEGER NOT NULL DEFAULT 0,
+  mp_payment_id TEXT,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (merchant_id) REFERENCES merchants(id) ON DELETE CASCADE
@@ -139,6 +142,32 @@ CREATE INDEX IF NOT EXISTS idx_orders_created_at ON orders(created_at);
 CREATE INDEX IF NOT EXISTS idx_order_items_order ON order_items(order_id);
 CREATE INDEX IF NOT EXISTS idx_subscriptions_status ON subscriptions(status);
 CREATE INDEX IF NOT EXISTS idx_payment_events_merchant ON payment_events(merchant_id);
+
+-- Conexão do lojista com a própria conta do Mercado Pago (tokens guardados criptografados).
+CREATE TABLE IF NOT EXISTS merchant_mp (
+  merchant_id INTEGER PRIMARY KEY,
+  mp_user_id TEXT,
+  access_token_enc TEXT NOT NULL,
+  refresh_token_enc TEXT,
+  expires_at TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (merchant_id) REFERENCES merchants(id) ON DELETE CASCADE
+);
+
+-- Fotos dos produtos (guardadas no D1, coluna data). O tipo 'produto' é o usado pelo cardápio.
+CREATE TABLE IF NOT EXISTS merchant_photos (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  merchant_id INTEGER NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('logo','cover','dish','produto')),
+  menu_item_id INTEGER,
+  object_key TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  data TEXT,
+  FOREIGN KEY (merchant_id) REFERENCES merchants(id) ON DELETE CASCADE,
+  FOREIGN KEY (menu_item_id) REFERENCES menu_items(id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS idx_merchant_photos_merchant ON merchant_photos(merchant_id);
 
 CREATE TRIGGER IF NOT EXISTS merchants_updated_at
 AFTER UPDATE ON merchants

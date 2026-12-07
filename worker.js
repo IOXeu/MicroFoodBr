@@ -446,7 +446,7 @@ async function merchantOrdersList(request, env, url) {
   const auth = await requireMerchant(request, env)
   if (auth.response) return auth.response
   const openOnly = url.searchParams.get('view') !== 'all'
-  const where = openOnly ? `AND status IN (${OPEN_STATUSES.map(() => '?').join(', ')})` : ''
+  const where = `AND NOT (online_pay = 1 AND paid = 0) ` + (openOnly ? `AND status IN (${OPEN_STATUSES.map(() => '?').join(', ')})` : '')
   const { results: orders } = await env.DB.prepare(`
     SELECT id, customer_name, customer_phone, delivery_address, notes, total_cents, status, source, payment_method, paid, created_at
     FROM orders WHERE merchant_id = ? ${where} ORDER BY id DESC LIMIT 100
@@ -504,7 +504,7 @@ async function merchantSummary(request, env, url) {
   const totals = await env.DB.prepare(`
     SELECT COUNT(*) AS n, COALESCE(SUM(total_cents), 0) AS total,
            COALESCE(SUM(CASE WHEN paid = 1 THEN total_cents ELSE 0 END), 0) AS received
-    FROM orders WHERE merchant_id = ? AND created_at >= ? AND status != 'cancelled'
+    FROM orders WHERE merchant_id = ? AND created_at >= ? AND status != 'cancelled' AND NOT (online_pay = 1 AND paid = 0)
   `).bind(mid, from).first()
   const cancelled = await env.DB.prepare(`SELECT COUNT(*) AS n FROM orders WHERE merchant_id = ? AND created_at >= ? AND status = 'cancelled'`).bind(mid, from).first()
   const byPayment = await env.DB.prepare(`
@@ -513,12 +513,12 @@ async function merchantSummary(request, env, url) {
   `).bind(mid, from).all()
   const bySource = await env.DB.prepare(`
     SELECT source AS key, COUNT(*) AS n, COALESCE(SUM(total_cents), 0) AS total
-    FROM orders WHERE merchant_id = ? AND created_at >= ? AND status != 'cancelled' GROUP BY source
+    FROM orders WHERE merchant_id = ? AND created_at >= ? AND status != 'cancelled' AND NOT (online_pay = 1 AND paid = 0) GROUP BY source
   `).bind(mid, from).all()
   const top = await env.DB.prepare(`
     SELECT oi.item_name AS name, SUM(oi.quantity) AS quantity, SUM(oi.subtotal_cents) AS total
     FROM order_items oi JOIN orders o ON o.id = oi.order_id
-    WHERE o.merchant_id = ? AND o.created_at >= ? AND o.status != 'cancelled'
+    WHERE o.merchant_id = ? AND o.created_at >= ? AND o.status != 'cancelled' AND NOT (o.online_pay = 1 AND o.paid = 0)
     GROUP BY oi.item_name ORDER BY quantity DESC, total DESC LIMIT 5
   `).bind(mid, from).all()
   const n = Number(totals?.n || 0)
@@ -546,10 +546,13 @@ async function publicStore(url, env) {
     SELECT id, name, description, category, price_cents, ${PHOTO_ID_SQL} AS photo_id, ${PHOTO_VERSION_SQL} AS photo_v FROM menu_items
     WHERE merchant_id = ? AND available = 1 ORDER BY category, name LIMIT 300
   `).bind(m.id).all()
+  let onlinePayment = false
+  try { onlinePayment = !!(await env.DB.prepare('SELECT 1 AS ok FROM merchant_mp WHERE merchant_id = ?').bind(m.id).first()) } catch { /* tabela ainda não criada */ }
   return json({
     store: {
       name: m.business_name, category: m.category || '', theme: m.theme || 'urbano', deliveryTime: m.delivery_time || '',
       openingDays: m.opening_days || '', openingHours: m.opening_hours || '', whatsapp: m.phone || '', city: m.city, state: m.state,
+      onlinePayment,
     },
     items: results,
   })
@@ -571,13 +574,22 @@ async function publicOrder(request, env) {
   if (!/^\d{10,11}$/.test(customerPhone)) return error('Informe o seu WhatsApp com DDD', 422)
   const fulfillment = body?.fulfillment === 'retirada' ? 'retirada' : 'entrega'
   if (fulfillment === 'entrega' && !address) return error('Informe o endereço de entrega', 422)
-  const m = await env.DB.prepare('SELECT id, status FROM merchants WHERE slug = ?').bind(slug).first()
+  const m = await env.DB.prepare('SELECT id, status, business_name FROM merchants WHERE slug = ?').bind(slug).first()
   if (!m || m.status !== 'active') return error('Loja não encontrada', 404)
-  return placeOrder(env, {
+  const payOnline = body?.payOnline === true
+  let sellerToken = ''
+  if (payOnline) {
+    sellerToken = await merchantMpToken(env, m.id)
+    if (!sellerToken) return error('Esta loja ainda não aceita pagamento online. Combine o pagamento pelo WhatsApp', 409)
+  }
+  const placed = await placeOrder(env, {
     merchantId: m.id, customerName, customerPhone, items: body?.items, source: 'site',
     deliveryAddress: fulfillment === 'entrega' ? address : null,
     notes: [fulfillment === 'retirada' ? 'Retirada na loja' : '', notes].filter(Boolean).join(' — '),
   })
+  if (!payOnline || placed.status !== 201) return placed
+  const order = await placed.json()
+  return await startOrderPayment(env, new URL(request.url), m, slug, order, sellerToken)
 }
 
 async function getMenu(url, env) {
@@ -1024,6 +1036,12 @@ async function mpWebhook(request, env, url) {
   const paymentId = String(url.searchParams.get('data.id') || body?.data?.id || '').trim()
   if (!/^\d{1,20}$/.test(paymentId)) return error('Pagamento inválido', 422)
 
+  const orderRef = url.searchParams.get('o')
+  if (orderRef !== null) {
+    if (!/^\d{1,12}$/.test(orderRef)) return error('Pedido inválido', 422)
+    return await mpOrderWebhook(env, Number(orderRef), paymentId)
+  }
+
   const response = await fetch(`${MP_API}/v1/payments/${paymentId}`, { headers: { authorization: `Bearer ${token}` } })
   if (!response.ok) {
     console.error('Falha ao consultar pagamento no Mercado Pago:', paymentId, response.status)
@@ -1063,6 +1081,236 @@ async function mpWebhook(request, env, url) {
     return error('Não foi possível registrar o pagamento', 500)
   }
   return json({ ok: true, merchantId, paidUntil })
+}
+
+// ===== Pagamento online dos pedidos: cada lojista usa a PRÓPRIA conta do Mercado Pago =====
+// O dinheiro cai direto na conta do lojista. Pix e cartão; boleto e lotérica ficam bloqueados.
+const MP_AUTH_URL = 'https://auth.mercadopago.com.br/authorization'
+
+function mpRedirectUri(url) {
+  return `${url.origin}/api/mp/oauth/callback`
+}
+
+async function mpAesKey(env) {
+  const raw = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`mp-token:${env.SESSION_SECRET}`))
+  return crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt'])
+}
+
+async function encryptText(env, text) {
+  const iv = crypto.getRandomValues(new Uint8Array(12))
+  const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await mpAesKey(env), new TextEncoder().encode(text)))
+  return `${toBase64Url(iv)}.${toBase64Url(cipher)}`
+}
+
+async function decryptText(env, value) {
+  const [ivPart, dataPart] = String(value || '').split('.')
+  if (!ivPart || !dataPart) return ''
+  try {
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromBase64Url(ivPart) }, await mpAesKey(env), fromBase64Url(dataPart))
+    return new TextDecoder().decode(plain)
+  } catch {
+    return ''
+  }
+}
+
+async function saveMerchantMp(env, merchantId, data) {
+  const expiresAt = new Date(Date.now() + Number(data.expires_in || 15552000) * 1000).toISOString()
+  await env.DB.prepare(`
+    INSERT INTO merchant_mp (merchant_id, mp_user_id, access_token_enc, refresh_token_enc, expires_at)
+    VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT(merchant_id) DO UPDATE SET
+      mp_user_id = COALESCE(excluded.mp_user_id, merchant_mp.mp_user_id),
+      access_token_enc = excluded.access_token_enc,
+      refresh_token_enc = COALESCE(excluded.refresh_token_enc, merchant_mp.refresh_token_enc),
+      expires_at = excluded.expires_at,
+      updated_at = CURRENT_TIMESTAMP
+  `).bind(
+    merchantId,
+    data.user_id != null ? String(data.user_id) : null,
+    await encryptText(env, data.access_token),
+    data.refresh_token ? await encryptText(env, data.refresh_token) : null,
+    expiresAt,
+  ).run()
+}
+
+// Devolve o token de vendedor do lojista (renova sozinho quando falta pouco para vencer).
+async function merchantMpToken(env, merchantId) {
+  if (!env.SESSION_SECRET) return ''
+  let row
+  try {
+    row = await env.DB.prepare('SELECT access_token_enc, refresh_token_enc, expires_at FROM merchant_mp WHERE merchant_id = ?').bind(merchantId).first()
+  } catch { return '' }
+  if (!row) return ''
+  const access = await decryptText(env, row.access_token_enc)
+  const expires = Date.parse(row.expires_at || '')
+  if (access && (!Number.isFinite(expires) || expires - Date.now() > 3 * 24 * 3600 * 1000)) return access
+  const refresh = await decryptText(env, row.refresh_token_enc)
+  if (!refresh || !env.Client_ID || !env.Client_Secret) return access
+  try {
+    const response = await fetch(`${MP_API}/oauth/token`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({ client_id: env.Client_ID, client_secret: env.Client_Secret, grant_type: 'refresh_token', refresh_token: refresh }),
+    })
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok || !data.access_token) {
+      console.error('Falha ao renovar token do lojista:', merchantId, response.status)
+      return access
+    }
+    await saveMerchantMp(env, merchantId, { ...data, refresh_token: data.refresh_token || refresh })
+    return data.access_token
+  } catch (err) {
+    console.error('Erro ao renovar token do lojista:', err)
+    return access
+  }
+}
+
+async function mpConnectStart(request, env, url) {
+  if (!sameOrigin(request)) return error('Origem não autorizada', 403)
+  const auth = await requireMerchant(request, env)
+  if (auth.response) return auth.response
+  if (!env.Client_ID || !env.Client_Secret || !env.SESSION_SECRET) return error('Pagamento online ainda não está configurado', 503)
+  const payload = toBase64Url(new TextEncoder().encode(JSON.stringify({ mid: auth.merchant.id, exp: Math.floor(Date.now() / 1000) + 900 })))
+  const signature = toBase64Url(await signSessionPayload(payload, `${env.SESSION_SECRET}:mp-oauth`))
+  const query = new URLSearchParams({
+    client_id: env.Client_ID, response_type: 'code', platform_id: 'mp',
+    state: `${payload}.${signature}`, redirect_uri: mpRedirectUri(url),
+  })
+  return json({ url: `${MP_AUTH_URL}?${query}` })
+}
+
+async function mpOauthCallback(url, env) {
+  const back = (result) => new Response(null, { status: 302, headers: { location: `${url.origin}/painel/pagamento.html?mp=${result}`, 'cache-control': 'no-store' } })
+  if (url.searchParams.get('error')) return back('negado')
+  const code = url.searchParams.get('code') || ''
+  const [payload, signature, extra] = (url.searchParams.get('state') || '').split('.')
+  if (!code || !payload || !signature || extra || !env.SESSION_SECRET || !env.Client_ID || !env.Client_Secret) return back('erro')
+  let merchantId
+  try {
+    const expected = await signSessionPayload(payload, `${env.SESSION_SECRET}:mp-oauth`)
+    if (!secureEqual(expected, fromBase64Url(signature))) return back('erro')
+    const state = JSON.parse(new TextDecoder().decode(fromBase64Url(payload)))
+    if (!Number.isInteger(state.mid) || !Number.isInteger(state.exp) || state.exp <= Math.floor(Date.now() / 1000)) return back('erro')
+    merchantId = state.mid
+  } catch {
+    return back('erro')
+  }
+  try {
+    const response = await fetch(`${MP_API}/oauth/token`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({ client_id: env.Client_ID, client_secret: env.Client_Secret, grant_type: 'authorization_code', code, redirect_uri: mpRedirectUri(url) }),
+    })
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok || !data.access_token) {
+      console.error('Mercado Pago recusou a conexão do lojista:', response.status, JSON.stringify(data).slice(0, 300))
+      return back('erro')
+    }
+    await saveMerchantMp(env, merchantId, data)
+    return back('ok')
+  } catch (err) {
+    console.error('Falha ao conectar Mercado Pago do lojista:', err)
+    return back('erro')
+  }
+}
+
+async function mpStatus(request, env) {
+  const auth = await requireMerchant(request, env)
+  if (auth.response) return auth.response
+  let row = null
+  try { row = await env.DB.prepare('SELECT mp_user_id FROM merchant_mp WHERE merchant_id = ?').bind(auth.merchant.id).first() } catch { /* tabela ainda não criada */ }
+  return json({ connected: !!row, mpUserId: row?.mp_user_id || null })
+}
+
+async function mpDisconnect(request, env) {
+  if (!sameOrigin(request)) return error('Origem não autorizada', 403)
+  const auth = await requireMerchant(request, env)
+  if (auth.response) return auth.response
+  await env.DB.prepare('DELETE FROM merchant_mp WHERE merchant_id = ?').bind(auth.merchant.id).run()
+  return json({ ok: true })
+}
+
+// Cria o link de pagamento do pedido na conta do lojista (só Pix e cartão).
+async function startOrderPayment(env, url, merchant, slug, order, sellerToken) {
+  const orderId = order.id
+  const fail = async () => {
+    try { await env.DB.prepare('DELETE FROM orders WHERE id = ?').bind(orderId).run() } catch { /* best-effort */ }
+    return error('Não foi possível abrir o pagamento agora. Envie o pedido pelo WhatsApp da loja', 502)
+  }
+  try {
+    await env.DB.prepare('UPDATE orders SET online_pay = 1, paid = 0 WHERE id = ?').bind(orderId).run()
+    const { results: lines } = await env.DB.prepare('SELECT menu_item_id, item_name, unit_price_cents, quantity FROM order_items WHERE order_id = ?').bind(orderId).all()
+    if (!lines.length) return await fail()
+    const back = `${url.origin}/${slug}?pago=${orderId}`
+    const preference = {
+      items: lines.map((l) => ({
+        id: String(l.menu_item_id), title: String(l.item_name).slice(0, 120), quantity: Number(l.quantity),
+        currency_id: 'BRL', unit_price: Number(l.unit_price_cents) / 100,
+      })),
+      external_reference: String(orderId),
+      notification_url: `${url.origin}/api/mp/webhook?o=${orderId}`,
+      back_urls: { success: back, pending: back, failure: back },
+      auto_return: 'approved',
+      statement_descriptor: String(merchant.business_name || '').replace(/[^A-Za-z0-9 ]/g, '').trim().slice(0, 13) || 'PEDIDO',
+      payment_methods: { excluded_payment_types: [{ id: 'ticket' }, { id: 'atm' }] },
+      expires: true,
+      expiration_date_to: new Date(Date.now() + 60 * 60 * 1000).toISOString().replace('Z', '-00:00'),
+    }
+    const response = await fetch(`${MP_API}/checkout/preferences`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${sellerToken}`, 'content-type': 'application/json' },
+      body: JSON.stringify(preference),
+    })
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok || !data.init_point) {
+      console.error('Mercado Pago recusou o pagamento do pedido:', orderId, response.status, JSON.stringify(data).slice(0, 500))
+      return await fail()
+    }
+    return json({ id: orderId, totalCents: order.totalCents, status: order.status, payUrl: data.init_point }, 201)
+  } catch (err) {
+    console.error('Falha ao iniciar pagamento do pedido:', orderId, err)
+    return await fail()
+  }
+}
+
+// Confirma o pagamento de um pedido (consulta o pagamento com o token do próprio lojista).
+async function mpOrderWebhook(env, orderId, paymentId) {
+  const order = await env.DB.prepare('SELECT id, merchant_id, total_cents, paid FROM orders WHERE id = ? AND online_pay = 1').bind(orderId).first()
+  if (!order) return json({ ok: true, ignored: 'pedido não encontrado' })
+  if (order.paid) return json({ ok: true, duplicate: true })
+  const sellerToken = await merchantMpToken(env, order.merchant_id)
+  if (!sellerToken) {
+    console.error('Pedido pago, mas o lojista não está conectado:', orderId)
+    return error('Lojista sem conexão com o Mercado Pago', 502)
+  }
+  const response = await fetch(`${MP_API}/v1/payments/${paymentId}`, { headers: { authorization: `Bearer ${sellerToken}` } })
+  if (!response.ok) {
+    console.error('Falha ao consultar pagamento do pedido:', orderId, paymentId, response.status)
+    return error('Não foi possível consultar o pagamento', 502)
+  }
+  const payment = await response.json()
+  if (String(payment.external_reference) !== String(orderId)) return json({ ok: true, ignored: 'referência diferente' })
+  if (payment.status !== 'approved') return json({ ok: true, status: payment.status })
+  if (payment.currency_id !== 'BRL') return json({ ok: true, ignored: 'moeda diferente de BRL' })
+  const amountCents = Math.round(Number(payment.transaction_amount) * 100)
+  if (!Number.isSafeInteger(amountCents) || amountCents < Number(order.total_cents)) {
+    console.error('Valor pago menor que o pedido:', orderId, amountCents, order.total_cents)
+    return json({ ok: true, ignored: 'valor menor que o do pedido' })
+  }
+  const method = payment.payment_method_id === 'pix' || payment.payment_type_id === 'bank_transfer' ? 'pix' : 'cartao'
+  await env.DB.prepare('UPDATE orders SET paid = 1, payment_method = ?, mp_payment_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND paid = 0')
+    .bind(method, String(paymentId), orderId).run()
+  return json({ ok: true, orderId, paid: true })
+}
+
+// O cliente volta do Mercado Pago e a loja pergunta se o pagamento já foi confirmado.
+async function publicOrderStatus(url, env) {
+  const id = Number(url.searchParams.get('id'))
+  const slug = cleanString(url.searchParams.get('slug'), 80).toLowerCase()
+  if (!Number.isInteger(id) || id < 1 || !/^[a-z0-9-]+$/.test(slug)) return error('Pedido não encontrado', 404)
+  const row = await env.DB.prepare('SELECT o.paid FROM orders o JOIN merchants m ON m.id = o.merchant_id WHERE o.id = ? AND m.slug = ?').bind(id, slug).first()
+  if (!row) return error('Pedido não encontrado', 404)
+  return json({ paid: Number(row.paid) === 1 })
 }
 
 // ===== Guardiã do Repositório =====
@@ -1212,6 +1460,11 @@ export default {
       if (path === '/api/merchant/orders' && request.method === 'GET') return await merchantOrdersList(request, env, url)
       if (path === '/api/merchant/orders/update' && request.method === 'POST') return await merchantOrderUpdate(request, env)
       if (path === '/api/merchant/summary' && request.method === 'GET') return await merchantSummary(request, env, url)
+      if (path === '/api/merchant/mp/connect' && request.method === 'POST') return await mpConnectStart(request, env, url)
+      if (path === '/api/merchant/mp/status' && request.method === 'GET') return await mpStatus(request, env)
+      if (path === '/api/merchant/mp/disconnect' && request.method === 'POST') return await mpDisconnect(request, env)
+      if (path === '/api/mp/oauth/callback' && request.method === 'GET') return await mpOauthCallback(url, env)
+      if (path === '/api/public/order/status' && request.method === 'GET') return await publicOrderStatus(url, env)
       if (path === '/api/public/store' && request.method === 'GET') return await publicStore(url, env)
       if (path === '/api/public/order' && request.method === 'POST') return await publicOrder(request, env)
       if (path === '/api/merchants' && request.method === 'POST') return await createMerchant(request, env)
