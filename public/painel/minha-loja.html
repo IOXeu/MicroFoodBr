@@ -25,6 +25,8 @@ input:focus,select:focus{outline:2px solid var(--green);outline-offset:1px}
 .theme input{position:absolute;opacity:0;inset:0;cursor:pointer}
 .theme img{display:block;width:100%;height:100px;object-fit:cover}
 .theme b{display:block;padding:9px 11px 0;font-size:14px}.theme small{display:block;padding:0 11px 10px;color:var(--muted);font-size:12px;line-height:1.35}
+.sk{display:block;width:100%;height:100px;background:#faf7ef}
+.sw{position:relative;height:100px}.sw i{position:absolute;display:block;border-radius:8px}.sw .a{left:10px;top:12px;right:10px;height:46px}.sw .b{left:18px;bottom:12px;width:44px;height:16px;border-radius:99px}.sw .c{left:18px;top:22px;width:56%;height:8px;border-radius:4px}
 .theme:has(input:checked){border-color:var(--green);box-shadow:0 0 0 2px var(--green) inset}
 .theme:has(input:focus-visible){outline:2px solid var(--orange);outline-offset:2px}
 button{font:inherit;cursor:pointer}
@@ -60,9 +62,12 @@ button{font:inherit;cursor:pointer}
         <label>Dias de atendimento<input id="openingDays" name="openingDays" type="text" maxlength="80" placeholder="Ex.: terça a domingo"></label>
         <label>Horário de atendimento<input id="openingHours" name="openingHours" type="text" maxlength="80" placeholder="Ex.: 18h às 23h"></label>
       </div>
-      <h2 style="margin-top:10px">Modelo da sua loja</h2>
-      <p class="hint">Escolha o visual. Você pode trocar depois, sem perder nada.</p>
-      <div id="themes" class="themes" role="radiogroup" aria-label="Modelo da loja"></div>
+      <h2 style="margin-top:10px">1. Estrutura da sua loja</h2>
+      <p class="hint">Como o cardápio é organizado. Você pode trocar depois, sem perder nada.</p>
+      <div id="layouts" class="themes" role="radiogroup" aria-label="Estrutura da loja"></div>
+      <h2 style="margin-top:18px">2. Estilo da sua loja</h2>
+      <p class="hint">Cores e letras. Combina com qualquer estrutura: são 6 × 8 = 48 jeitos de ter uma loja só sua.</p>
+      <div id="skins" class="themes" role="radiogroup" aria-label="Estilo da loja"></div>
       
       <button id="save" class="btn" type="submit" style="margin-top:14px">Salvar minha loja</button>
       <div id="msg" class="msg" role="status" aria-live="polite"></div>
@@ -71,13 +76,23 @@ button{font:inherit;cursor:pointer}
 </div>
 <script>
 const $=id=>document.getElementById(id);
-const THEME_INFO={
-  urbano:{title:'Urbano & artesanal',hint:'Contraste forte, faixa e cards',img:'/img/hamburguer.jpg'},
-  caseiro:{title:'Receitas & afeto',hint:'Moldura de receita e papel pautado',img:'/img/receitas.jpg'},
-  doce:{title:'Confeitaria delicada',hint:'Capa central, curvas e molduras',img:'/img/confeitaria.jpg'},
-  forno:{title:'Cantina de bairro',hint:'Faixa de cantina e linhas clássicas',img:'/img/cantina.jpg'},
-  fresco:{title:'Fresco & saudável',hint:'Verde vivo e cards em grade',bg:'linear-gradient(135deg,#2f9e44,#94d82d)'},
-  festa:{title:'Festa & açaí',hint:'Roxo, amarelo e cards inclinados',bg:'repeating-linear-gradient(45deg,#ffd43b 0 14px,#ff6b6b 14px 28px)'}
+const LAYOUT_INFO={
+  lista:{title:'Lista com capa',hint:'Capa larga e itens em linhas',r:[[0,0,100,20,'#c9c1ab'],[4,26,70,6,'#8d856f'],[4,34,50,4,'#c9c1ab'],[80,28,16,8,'#2c624d'],[4,46,70,6,'#8d856f'],[4,54,50,4,'#c9c1ab'],[80,48,16,8,'#2c624d']]},
+  grade:{title:'Cards em grade',hint:'2 colunas, foto em cima',r:[[4,4,44,26,'#c9c1ab'],[52,4,44,26,'#c9c1ab'],[4,33,44,5,'#8d856f'],[52,33,44,5,'#8d856f'],[4,40,44,16,'#e5dfcf'],[52,40,44,16,'#e5dfcf']]},
+  receita:{title:'Receita',hint:'Moldura dupla e linhas tracejadas',r:[[4,3,92,18,'none','#8d856f'],[7,6,86,12,'none','#8d856f'],[12,28,76,3,'#8d856f'],[8,36,84,2,'#c9c1ab'],[8,44,84,2,'#c9c1ab'],[8,52,84,2,'#c9c1ab']]},
+  faixa:{title:'Faixa de cor',hint:'Cabeçalho colorido e seções em barras',r:[[0,0,100,20,'#2c624d'],[4,26,92,7,'#20382c'],[4,38,60,4,'#c9c1ab'],[4,46,92,7,'#20382c'],[4,58,60,4,'#c9c1ab']]},
+  vitrine:{title:'Vitrine de fotos',hint:'Foto grande, uma por linha',r:[[0,0,100,16,'#4a3a2c'],[4,20,92,26,'#c9c1ab'],[4,49,50,4,'#8d856f'],[4,55,92,6,'#2c624d']]},
+  compacto:{title:'Compacto',hint:'Lista densa com atalhos de categoria',r:[[4,4,22,7,'#2c624d'],[30,4,22,7,'#c9c1ab'],[56,4,22,7,'#c9c1ab'],[4,16,92,8,'#e5dfcf'],[4,27,92,8,'#e5dfcf'],[4,38,92,8,'#e5dfcf'],[4,49,92,8,'#e5dfcf']]}
+};
+const SKIN_INFO={
+  urbano:{title:'Urbano',hint:'Escuro com amarelo',c:['#1e2722','#27322c','#ffbd3a','#ffffff']},
+  caseiro:{title:'Caseiro',hint:'Papel e terracota',c:['#fbf6ea','#fffdf7','#c0562a','#3b2f23']},
+  doce:{title:'Doce',hint:'Rosa de confeitaria',c:['#fff3f0','#ffffff','#d6577d','#4a2a2a']},
+  cantina:{title:'Cantina',hint:'Vermelho clássico',c:['#f6efe2','#fffaf0','#b3261e','#2a1c14']},
+  fresco:{title:'Fresco',hint:'Verde vivo e saudável',c:['#effbe9','#ffffff','#2f9e44','#173a1c']},
+  festa:{title:'Festa',hint:'Roxo e amarelo, açaí',c:['#2b1055','#3d1a78','#ffd43b','#ffffff']},
+  sushi:{title:'Japa',hint:'Preto com vermelho',c:['#121212','#1c1c1c','#e5383b','#f5f5f5']},
+  brasa:{title:'Brasa',hint:'Marrom e laranja, churrasco',c:['#2b1d14','#3a281b','#ff7a1a','#fff1e0']}
 };
 function say(t,err){$('msg').textContent=t;$('msg').className='msg'+(err?' err':'')}
 function maskPhone(v){const d=v.replace(/\D/g,'').slice(0,11);if(d.length>7)return `(${d.slice(0,2)}) ${d.slice(2,d.length>10?7:6)}-${d.slice(d.length>10?7:6)}`;if(d.length>2)return `(${d.slice(0,2)}) ${d.slice(2)}`;return d}
@@ -86,18 +101,30 @@ $('slug').addEventListener('input',e=>{e.target.value=e.target.value.toLowerCase
 $('phone').addEventListener('input',e=>{e.target.value=maskPhone(e.target.value)});
 $('cep').addEventListener('input',e=>{e.target.value=maskCep(e.target.value)});
 
-function buildThemes(ids,selected){
-  const box=$('themes');box.textContent='';
-  ids.forEach(id=>{
-    const info=THEME_INFO[id]||{title:id,hint:'',img:''};
-    const label=document.createElement('label');label.className='theme';
-    const input=document.createElement('input');input.type='radio';input.name='theme';input.value=id;if(id===selected)input.checked=true;
-    label.appendChild(input);
-    if(info.img){const img=document.createElement('img');img.src=info.img;img.alt='';img.loading='lazy';label.appendChild(img)}else if(info.bg){const sw=document.createElement('div');sw.style.cssText='height:100px;background:'+info.bg;label.appendChild(sw)}
-    const b=document.createElement('b');b.textContent=info.title;label.appendChild(b);
-    const s=document.createElement('small');s.textContent=info.hint;label.appendChild(s);
-    box.appendChild(label);
-  });
+function pickCard(group,id,title,hint,selected,visual){
+  const label=document.createElement('label');label.className='theme';
+  const input=document.createElement('input');input.type='radio';input.name=group;input.value=id;if(id===selected)input.checked=true;
+  label.appendChild(input);label.appendChild(visual);
+  const b=document.createElement('b');b.textContent=title;label.appendChild(b);
+  const s=document.createElement('small');s.textContent=hint;label.appendChild(s);
+  return label;
+}
+function sketch(rects){
+  const NS='http://www.w3.org/2000/svg';
+  const svg=document.createElementNS(NS,'svg');svg.setAttribute('viewBox','0 0 100 64');svg.setAttribute('class','sk');svg.setAttribute('aria-hidden','true');
+  rects.forEach(([x,y,w,h,fill,stroke])=>{const r=document.createElementNS(NS,'rect');r.setAttribute('x',x);r.setAttribute('y',y);r.setAttribute('width',w);r.setAttribute('height',h);r.setAttribute('rx','2');r.setAttribute('fill',fill);if(stroke){r.setAttribute('stroke',stroke);r.setAttribute('stroke-width','1')}svg.appendChild(r)});
+  return svg;
+}
+function swatch(c){
+  const d=document.createElement('div');d.className='sw';d.style.background=c[0];
+  const card=document.createElement('i');card.style.background=c[1];const pill=document.createElement('i');pill.style.background=c[2];const line=document.createElement('i');line.style.background=c[3];
+  card.className='a';pill.className='b';line.className='c';d.append(card,pill,line);return d;
+}
+function buildPickers(layouts,skins,selLayout,selSkin){
+  const L=$('layouts');L.textContent='';
+  layouts.forEach(id=>{const i=LAYOUT_INFO[id]||{title:id,hint:'',r:[]};L.appendChild(pickCard('layout',id,i.title,i.hint,id===selLayout?id:'',sketch(i.r)))});
+  const S=$('skins');S.textContent='';
+  skins.forEach(id=>{const i=SKIN_INFO[id]||{title:id,hint:'',c:['#fff','#fff','#000','#000']};S.appendChild(pickCard('skin',id,i.title,i.hint,id===selSkin?id:'',swatch(i.c)))});
 }
 
 fetch('/api/merchant/store').then(async r=>{
@@ -115,7 +142,7 @@ fetch('/api/merchant/store').then(async r=>{
   $('deliveryTime').value=store.deliveryTime;
   $('openingDays').value=store.openingDays;
   $('openingHours').value=store.openingHours;
-  buildThemes(options.themes,store.theme);
+  buildPickers(options.layouts,options.skins,store.layout,store.skin);
   $('loading').hidden=true;$('content').hidden=false;
 }).catch(()=>{$('loading').textContent='Não foi possível carregar. Tente de novo em instantes.'});
 
@@ -130,6 +157,8 @@ $('store-form').addEventListener('submit',async e=>{
     if(!res.ok)throw new Error(data.error||'Falha ao salvar ('+res.status+')');
     $('title').textContent='Olá, '+f.businessName.trim()+'!';
     say('Loja salva com sucesso! Pode voltar ao painel.');
+    const slugNow=$('slug').value.trim();
+    if(slugNow){const link=document.createElement('a');link.href='/'+slugNow;link.target='_blank';link.rel='noopener';link.textContent=' Ver minha loja →';link.style.fontWeight='800';$('msg').appendChild(link)}
   }catch(err){say(err.message,true)}
   btn.disabled=false;
 });
