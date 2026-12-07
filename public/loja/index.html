@@ -104,7 +104,8 @@ body[data-layout=compacto] .add{min-height:44px;padding:8px 14px}
 body[data-layout=compacto] .grid{gap:0}
 @media(max-width:480px){body[data-layout=lista] .item,body[data-layout=receita] .item,body[data-layout=faixa] .item,body:not([data-layout]) .item{flex-wrap:wrap}body[data-layout=lista] .item .add,body[data-layout=receita] .item .add,body[data-layout=faixa] .item .add,body:not([data-layout]) .item .add,body[data-layout=lista] .item .qty,body[data-layout=receita] .item .qty,body[data-layout=faixa] .item .qty,body:not([data-layout]) .item .qty{flex:1 1 100%}.item .qty{justify-content:center}}
 @media(min-width:700px){.pic{width:96px;height:96px}body[data-layout=grade] .grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(min-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:700px){body[data-layout=lista] .cover,body:not([data-layout]) .cover{margin:0;border-radius:18px}body[data-layout=faixa] header.hero,body[data-layout=vitrine] header.hero{margin:0;border-radius:18px;padding-left:24px;padding-right:24px}}
+@media(min-width:900px){.grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr))}}
 @media(min-width:1000px){body[data-layout=grade] .grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 </style>
 </head>
