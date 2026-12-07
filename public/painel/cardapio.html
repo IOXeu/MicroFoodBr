@@ -5,6 +5,7 @@
 <meta name="robots" content="noindex">
 <title>Cardápio — MicroFoodBR</title>
 <link rel="stylesheet" href="/painel/estilo.css">
+<style>.thumb{width:56px;height:56px;object-fit:cover;border-radius:10px;flex:none;margin-right:12px}#photo-prev{width:96px;height:96px;object-fit:cover;border-radius:10px;margin:0 0 12px}.itemline{display:flex;align-items:center}</style>
 </head>
 <body>
 <div class="shell">
@@ -13,7 +14,6 @@
     <h1>Meu cardápio</h1>
     <p>Os produtos que seus clientes veem na sua loja e que você usa no caixa.</p>
     <button id="new" class="btn" type="button">+ Novo produto</button>
-    <div id="photo-stats" class="hint" style="margin-top:8px"></div>
     <div id="list-msg" class="msg" role="status" aria-live="polite"></div>
   </div>
   <form id="form" class="card" hidden novalidate>
@@ -24,6 +24,8 @@
       <label>Categoria<select id="category"></select></label>
     </div>
     <label>Descrição (se quiser)<input id="description" type="text" maxlength="200" autocomplete="off"></label>
+    <label>Foto do produto (se quiser)<input id="photo" type="file" accept="image/*"></label>
+    <img id="photo-prev" alt="" hidden>
     <div class="actions"><button id="save" class="btn" type="submit">Salvar produto</button><button id="cancel" class="ghost" type="button">Cancelar</button></div>
     <div id="form-msg" class="msg" role="status" aria-live="polite"></div>
   </form>
@@ -31,45 +33,22 @@
 </div>
 <script src="/painel/comum.js"></script>
 <script>
-let editingId=null,categories=[],armedDelete=null;
-// Reduz a foto no próprio aparelho (lado maior 720px, JPEG) para caber no banco e carregar rápido
-async function shrinkPhoto(file){
-  const bmp=await createImageBitmap(file);
-  for(const side of [720,560,440]){
-    const k=Math.min(1,side/Math.max(bmp.width,bmp.height));
-    const cv=document.createElement('canvas');cv.width=Math.round(bmp.width*k);cv.height=Math.round(bmp.height*k);
-    cv.getContext('2d').drawImage(bmp,0,0,cv.width,cv.height);
-    for(const q of [0.78,0.68,0.58,0.48]){
-      const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',q));
-      if(blob&&blob.size<=170000)return blob;
-    }
-  }
-  throw new Error('Não consegui reduzir esta foto. Tente outra');
-}
-async function sendPhoto(id,file){
-  say($('list-msg'),'Enviando foto…');
-  try{
-    const blob=await shrinkPhoto(file);
-    const r=await fetch('/api/merchant/menu/photo?id='+id,{method:'POST',headers:{'content-type':'image/jpeg'},body:blob});
-    if(r.status===401){location.replace('/entrar/');return}
-    const d=await r.json().catch(()=>({}));
-    if(!r.ok)throw new Error(d.error||'Não foi possível enviar a foto');
-    say($('list-msg'),'Foto salva!');await load();
-  }catch(e){say($('list-msg'),e.message,true)}
-}
-const f={name:$('name'),price:$('price'),category:$('category'),description:$('description')};
+let editingId=null,categories=[],armedDelete=null,pendingPhoto=null;
+const f={name:$('name'),price:$('price'),category:$('category'),description:$('description'),photo:$('photo')};
+const photoUrl=i=>'/api/photo?id='+i.photo_id+'&v='+encodeURIComponent(i.photo_v||'');
+function resizeImage(file){return new Promise((ok,bad)=>{const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{URL.revokeObjectURL(url);const s=Math.min(1,600/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);let q=.75,d=c.toDataURL('image/jpeg',q);while(d.length>110000&&q>.35){q-=.1;d=c.toDataURL('image/jpeg',q)}d.length>110000?bad(new Error('Foto pesada demais. Tente outra.')):ok(d)};img.onerror=()=>{URL.revokeObjectURL(url);bad(new Error('Não foi possível ler essa foto.'))};img.src=url})}
+f.photo.addEventListener('change',async()=>{const file=f.photo.files[0];pendingPhoto=null;if(!file){return}try{pendingPhoto=await resizeImage(file);$('photo-prev').src=pendingPhoto;$('photo-prev').hidden=false}catch(e){f.photo.value='';say($('form-msg'),e.message,true)}});
 function openForm(item){
   editingId=item?item.id:null;
   $('form-title').textContent=item?'Editar produto':'Novo produto';
   f.name.value=item?item.name:'';f.price.value=item?(item.price_cents/100).toFixed(2).replace('.',','):'';
   f.category.value=item?item.category:categories[0];f.description.value=item?(item.description||''):'';
-  say($('form-msg'),'');$('form').hidden=false;f.name.focus();$('form').scrollIntoView({behavior:'smooth',block:'start'});
+  say($('form-msg'),'');pendingPhoto=null;f.photo.value='';const pv=$('photo-prev');if(item&&item.photo_id){pv.src=photoUrl(item);pv.hidden=false}else{pv.removeAttribute('src');pv.hidden=true}$('form').hidden=false;f.name.focus();$('form').scrollIntoView({behavior:'smooth',block:'start'});
 }
 function closeForm(){$('form').hidden=true;editingId=null}
 async function load(){
   const d=await api('/api/merchant/menu');
   categories=d.categories;
-  $('photo-stats').textContent=d.photos?('Fotos: '+d.photos.used+' de '+d.photos.limit+' · Trocas neste mês: '+d.photos.swapsUsed+' de '+d.photos.swapsLimit):'';
   if(!f.category.options.length)categories.forEach(c=>f.category.append(h('option',{value:c},c)));
   const box=$('items');box.textContent='';
   if(!d.items.length){box.append(h('div',{class:'card empty'},'Nenhum produto ainda. Toque em "+ Novo produto" para começar.'));return}
@@ -82,14 +61,9 @@ async function load(){
         if(armedDelete!==i.id){armedDelete=i.id;del.textContent='Confirmar exclusão';del.className='btn danger small';return}
         armedDelete=null;try{await api('/api/merchant/menu/delete',{id:i.id});say($('list-msg'),'Produto excluído.');await load()}catch(e){say($('list-msg'),e.message,true);await load()}
       });
-      const pick=h('input',{type:'file',accept:'image/*',hidden:'hidden'});
-      pick.addEventListener('change',()=>{if(pick.files[0])sendPhoto(i.id,pick.files[0]);pick.value=''});
-      const photoBtn=h('button',{class:'ghost small',type:'button',onclick:()=>pick.click()},i.has_photo?'Trocar foto':'Adicionar foto');
-      const noPhoto=i.has_photo?h('button',{class:'ghost small',type:'button',onclick:async()=>{try{await api('/api/merchant/menu/photo/delete',{id:i.id});say($('list-msg'),'Foto removida.');await load()}catch(e){say($('list-msg'),e.message,true)}}},'Tirar foto'):null;
-      const thumb=i.has_photo?h('img',{src:'/api/photo/'+i.id+'?v='+encodeURIComponent(i.image_updated_at||''),alt:'',width:'56',height:'56',style:'width:56px;height:56px;object-fit:cover;border-radius:10px;flex:none'}):null;
       card.append(h('div',{class:'row'},
-        h('div',{style:'display:flex;align-items:center;gap:12px'},thumb,h('div',{},h('b',{},i.name),' ',i.available?null:h('span',{class:'pill gray'},'Pausado'),h('div',{class:'hint'},i.description||''),h('div',{},h('b',{},money(i.price_cents))))),
-        h('div',{class:'actions'},pick,photoBtn,noPhoto,
+        h('div',{class:'itemline'},i.photo_id?h('img',{class:'thumb',src:photoUrl(i),alt:'',loading:'lazy'}):null,h('div',{},h('b',{},i.name),' ',i.available?null:h('span',{class:'pill gray'},'Pausado'),h('div',{class:'hint'},i.description||''),h('div',{},h('b',{},money(i.price_cents))))),
+        h('div',{class:'actions'},
           h('button',{class:'ghost small',type:'button',onclick:()=>openForm(i)},'Editar'),
           h('button',{class:'ghost small',type:'button',onclick:async()=>{try{await api('/api/merchant/menu/toggle',{id:i.id,available:!i.available});await load()}catch(e){say($('list-msg'),e.message,true)}}},i.available?'Pausar':'Ativar'),
           del)));
@@ -102,8 +76,10 @@ $('cancel').addEventListener('click',closeForm);
 $('form').addEventListener('submit',async e=>{
   e.preventDefault();const btn=$('save');btn.disabled=true;say($('form-msg'),'Salvando…');
   try{
-    await api('/api/merchant/menu',{id:editingId,name:f.name.value,price:f.price.value,category:f.category.value,description:f.description.value});
-    closeForm();say($('list-msg'),'Produto salvo!');await load();window.scrollTo({top:0,behavior:'smooth'});
+    const saved=await api('/api/merchant/menu',{id:editingId,name:f.name.value,price:f.price.value,category:f.category.value,description:f.description.value});
+    let photoErr='';
+    if(pendingPhoto){try{await api('/api/merchant/photo',{menuItemId:editingId||saved.id,data:pendingPhoto})}catch(pe){photoErr=pe.message}}
+    closeForm();say($('list-msg'),photoErr?'Produto salvo, mas a foto não foi: '+photoErr:'Produto salvo!',!!photoErr);await load();window.scrollTo({top:0,behavior:'smooth'});
   }catch(err){say($('form-msg'),err.message,true)}
   btn.disabled=false;
 });
