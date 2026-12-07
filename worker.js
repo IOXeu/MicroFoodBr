@@ -187,11 +187,8 @@ async function merchantSession(request, env) {
 }
 
 const STORE_CATEGORIES = ['Hot dog', 'Pizza', 'Açaí', 'Marmita', 'Doceria', 'Lanches', 'Sorveteria', 'Restaurante', 'Salgados', 'Outro']
-// 6 modelos de loja, cada um com layout próprio (ver public/loja/index.html)
-const STORE_THEMES = ['urbano', 'caseiro', 'doce', 'forno', 'fresco', 'festa']
-// No banco D1 o modelo é um número de 1 a 6 (coluna theme INTEGER); aqui a posição na lista vira o número
-const themeToNumber = (name) => { const i = STORE_THEMES.indexOf(name); return i >= 0 ? i + 1 : 1 }
-const themeToName = (num) => STORE_THEMES[Number(num) - 1] || STORE_THEMES[0]
+// Modelos provisórios (os mesmos 4 estilos da vitrine de demonstração). Os modelos definitivos entram depois.
+const STORE_THEMES = ['urbano', 'caseiro', 'doce', 'forno']
 
 async function merchantStoreGet(request, env) {
   const session = await readMerchantSession(request, env)
@@ -206,7 +203,7 @@ async function merchantStoreGet(request, env) {
       businessName: row.business_name || '',
       slug: row.slug || '',
       category: row.category || '',
-      theme: themeToName(row.theme),
+      theme: row.theme || '',
       deliveryTime: row.delivery_time || '',
       openingDays: row.opening_days || '',
       openingHours: row.opening_hours || '',
@@ -229,9 +226,9 @@ async function merchantStoreSave(request, env) {
   const businessName = cleanString(body?.businessName, 120)
   const category = cleanString(body?.category, 40)
   const theme = cleanString(body?.theme, 40)
-  const deliveryTime = cleanString(body?.deliveryTime, 40)
-  const openingDays = cleanString(body?.openingDays, 80)
-  const openingHours = cleanString(body?.openingHours, 80)
+  const deliveryTime = cleanString(body?.deliveryTime, 60)
+  const openingDays = cleanString(body?.openingDays, 100)
+  const openingHours = cleanString(body?.openingHours, 100)
   const phone = String(body?.phone ?? '').replace(/\D/g, '')
   const cep = String(body?.cep ?? '').replace(/\D/g, '')
   const slug = cleanString(body?.slug, 60).toLowerCase()
@@ -260,7 +257,7 @@ async function merchantStoreSave(request, env) {
       SET business_name = ?, category = ?, theme = ?, delivery_time = ?, opening_days = ?, opening_hours = ?,
           phone = ?, cep = ?, updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
-    `).bind(businessName, category || null, themeToNumber(theme), deliveryTime || null, openingDays || null, openingHours || null, phone, cep, session.mid).run()
+    `).bind(businessName, category || null, theme || null, deliveryTime || null, openingDays || null, openingHours || null, phone, cep, session.mid).run()
     return json({ ok: true })
   } catch (err) {
     console.error('Falha ao salvar dados da loja:', err)
@@ -551,7 +548,7 @@ async function publicStore(url, env) {
   `).bind(m.id).all()
   return json({
     store: {
-      name: m.business_name, category: m.category || '', theme: themeToName(m.theme), deliveryTime: m.delivery_time || '',
+      name: m.business_name, category: m.category || '', theme: m.theme || 'urbano', deliveryTime: m.delivery_time || '',
       openingDays: m.opening_days || '', openingHours: m.opening_hours || '', whatsapp: m.phone || '', city: m.city, state: m.state,
     },
     items: results,
@@ -617,16 +614,7 @@ function slugProblem(slug) {
 
 function slugFromName(name) {
   let base = String(name).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
-  // Endereço curto e comercial: tira palavras de ligação, mantém até 3 palavras e no máximo 20 letras
-  const ligacao = new Set(['de', 'do', 'da', 'dos', 'das', 'e', 'o', 'a', 'os', 'as', 'no', 'na', 'em', 'para', 'por', 'com'])
-  const palavras = base.split('-').filter(Boolean)
-  const uteis = palavras.filter((p) => !ligacao.has(p))
-  base = ''
-  for (const p of (uteis.length ? uteis : palavras).slice(0, 3)) {
-    const next = base ? `${base}-${p}` : p
-    if (next.length > 20) { if (!base) base = p.slice(0, 20); break }
-    base = next
-  }
+  base = base.slice(0, SLUG_MAX - 3).replace(/-+$/g, '')
   if (base.length < SLUG_MIN || RESERVED_SLUGS.has(base)) base = `${base || 'minha'}-loja`
   return base
 }
