@@ -5,9 +5,6 @@
 <title>Cardápio</title>
 <style>
 :root{--bg:#1e2722;--fg:#fff;--card:#27322c;--accent:#ffbd3a;--accent-fg:#1e2722;--line:#3a4a41;--muted:#b9c6bd;--font:system-ui,-apple-system,Segoe UI,sans-serif;--head:system-ui,-apple-system,Segoe UI,sans-serif}
-body[data-theme=caseiro]{--bg:#fbf6ea;--fg:#3b2f23;--card:#fffdf7;--accent:#c0562a;--accent-fg:#fff;--line:#e4d8c0;--muted:#7a6a58;--head:Georgia,serif}
-body[data-theme=doce]{--bg:#fff3f0;--fg:#4a2a2a;--card:#fff;--accent:#d6577d;--accent-fg:#fff;--line:#f1d5d3;--muted:#8a6666;--head:Georgia,serif}
-body[data-theme=forno]{--bg:#f6efe2;--fg:#2a1c14;--card:#fffaf0;--accent:#b3261e;--accent-fg:#fff;--line:#e3d6bd;--muted:#74624f;--head:Georgia,serif}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.5 var(--font);-webkit-text-size-adjust:100%}
 .wrap{width:min(760px,calc(100% - 24px));margin:auto;padding-bottom:120px}
@@ -41,50 +38,68 @@ input:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:3px soli
 .empty{padding:40px 10px;text-align:center;color:var(--muted)}
 footer{margin-top:30px;text-align:center;color:var(--muted);font-size:14px}
 
-/* ===== 6 modelos: cada um com layout próprio ===== */
-.cover{display:none}
-/* URBANO: faixa escura com capa, itens em linhas */
-body[data-theme=urbano] .cover,body:not([data-theme]) .cover{display:block;height:180px;margin:0 -12px;background:linear-gradient(180deg,rgba(30,39,34,.1),var(--bg)),url(/img/hamburguer.jpg) center/cover}
-body[data-theme=urbano] h2,body:not([data-theme]) h2{border-left:6px solid var(--accent);padding-left:10px;text-transform:uppercase;letter-spacing:.04em;font-size:20px}
-/* CASEIRO: papel de receita, sem cards, linhas tracejadas */
-body[data-theme=caseiro] header.hero{border:3px double var(--accent);border-radius:6px;padding:22px 16px;margin-top:18px;text-align:center;background:var(--card)}
-body[data-theme=caseiro] .info{justify-content:center}
-body[data-theme=caseiro] h2{text-align:center;font-style:italic;border-bottom:2px dashed var(--line);padding-bottom:8px}
-body[data-theme=caseiro] .item{background:transparent;border:0;border-bottom:1px dashed var(--line);border-radius:0;padding:12px 4px}
-body[data-theme=caseiro] .cover{display:block;height:150px;margin-top:14px;border-radius:6px;background:url(/img/receitas.jpg) center/cover;border:3px double var(--accent)}
-/* DOCE: capa em arco, itens em grade de 2 colunas arredondados */
-body[data-theme=doce] header.hero{text-align:center;padding-top:20px}
-body[data-theme=doce] .info{justify-content:center}
-body[data-theme=doce] .cover{display:block;height:200px;width:200px;margin:22px auto 0;border-radius:100px 100px 24px 24px;background:url(/img/confeitaria.jpg) center/cover;border:5px solid var(--card);box-shadow:0 0 0 3px var(--accent)}
-body[data-theme=doce] .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-body[data-theme=doce] .item{flex-direction:column;align-items:stretch;border-radius:28px;text-align:center;margin:0;padding:18px 12px;gap:10px}
-body[data-theme=doce] .item .qty{justify-content:center}
-body[data-theme=doce] h2{text-align:center;color:var(--accent)}
-/* FORNO: cantina, faixa vermelha cheia e cardápio de colunas */
-body[data-theme=forno] header.hero{background:var(--accent);color:#fff;margin:0 -12px;padding:30px 12px 22px;border-bottom:6px double #fff3}
-body[data-theme=forno] header.hero .cat{color:#ffd9a8}
-body[data-theme=forno] header.hero .info span{background:#0003;border-color:#fff3;color:#fff}
-body[data-theme=forno] .cover{display:block;height:130px;margin:0 -12px;background:url(/img/cantina.jpg) center/cover;filter:saturate(.9)}
-body[data-theme=forno] h2{background:var(--fg);color:var(--bg);padding:6px 14px;border-radius:4px;font-size:18px;letter-spacing:.08em;text-transform:uppercase}
-body[data-theme=forno] .item{border-radius:4px;border-width:0 0 1px 0;background:transparent;padding:10px 4px}
-/* FRESCO: verde vivo, hero dividido, grade compacta */
-body[data-theme=fresco]{--bg:#effbe9;--fg:#173a1c;--card:#fff;--accent:#2f9e44;--accent-fg:#fff;--line:#c9ecc0;--muted:#4f7a55;--head:system-ui,sans-serif}
-body[data-theme=fresco] header.hero{background:linear-gradient(135deg,#2f9e44,#94d82d);color:#fff;border-radius:0 0 32px 32px;margin:0 -12px;padding:34px 22px 28px}
-body[data-theme=fresco] header.hero .cat{color:#fff}
-body[data-theme=fresco] header.hero .info span{background:#fff3;border-color:#fff4;color:#fff}
-body[data-theme=fresco] .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-body[data-theme=fresco] .item{flex-direction:column;align-items:stretch;border-radius:20px;margin:0;gap:10px}
-body[data-theme=fresco] .add{width:100%;border-radius:99px}
-body[data-theme=fresco] h2{color:var(--accent)}
-/* FESTA: roxo e amarelo, sombras duras, cards inclinados */
-body[data-theme=festa]{--bg:#2b1055;--fg:#fff;--card:#3d1a78;--accent:#ffd43b;--accent-fg:#2b1055;--line:#6a3fc4;--muted:#d6c4ff;--head:'Trebuchet MS',system-ui,sans-serif}
-body[data-theme=festa] header.hero{background:repeating-linear-gradient(45deg,#ffd43b 0 14px,#ff6b6b 14px 28px);color:#2b1055;margin:0 -12px;padding:32px 16px;text-align:center;border-bottom:5px solid #fff}
-body[data-theme=festa] header.hero .cat,body[data-theme=festa] header.hero h1{color:#2b1055;background:#fff;display:inline-block;padding:2px 12px;border-radius:8px}
-body[data-theme=festa] header.hero .info{justify-content:center;margin-top:10px}
-body[data-theme=festa] .item{border:3px solid #fff;box-shadow:5px 5px 0 var(--accent);border-radius:14px}
-body[data-theme=festa] .item:nth-child(odd){transform:rotate(-.6deg)}body[data-theme=festa] .item:nth-child(even){transform:rotate(.6deg)}
-body[data-theme=festa] h2{color:var(--accent);text-shadow:2px 2px 0 #000}
-@media(max-width:380px){body[data-theme=doce] .grid,body[data-theme=fresco] .grid{grid-template-columns:1fr}}
+/* ===== fotos dos produtos ===== */
+.pic{width:88px;height:88px;object-fit:cover;border-radius:14px;flex:none;background:var(--line)}
+.item .txt{flex:1;min-width:0}
+/* ===== 8 ESTILOS (cores, letras e capa) ===== */
+body[data-skin=urbano]{--cover:url(/img/hamburguer.jpg)}
+body[data-skin=caseiro]{--bg:#fbf6ea;--fg:#3b2f23;--card:#fffdf7;--accent:#c0562a;--accent-fg:#fff;--line:#e4d8c0;--muted:#7a6a58;--head:Georgia,serif;--cover:url(/img/receitas.jpg)}
+body[data-skin=doce]{--bg:#fff3f0;--fg:#4a2a2a;--card:#fff;--accent:#d6577d;--accent-fg:#fff;--line:#f1d5d3;--muted:#8a6666;--head:Georgia,serif;--cover:url(/img/confeitaria.jpg)}
+body[data-skin=cantina]{--bg:#f6efe2;--fg:#2a1c14;--card:#fffaf0;--accent:#b3261e;--accent-fg:#fff;--line:#e3d6bd;--muted:#74624f;--head:Georgia,serif;--cover:url(/img/cantina.jpg)}
+body[data-skin=fresco]{--bg:#effbe9;--fg:#173a1c;--card:#fff;--accent:#2f9e44;--accent-fg:#fff;--line:#c9ecc0;--muted:#4f7a55;--cover:linear-gradient(135deg,#2f9e44,#94d82d)}
+body[data-skin=festa]{--bg:#2b1055;--fg:#fff;--card:#3d1a78;--accent:#ffd43b;--accent-fg:#2b1055;--line:#6a3fc4;--muted:#d6c4ff;--head:'Trebuchet MS',system-ui,sans-serif;--cover:repeating-linear-gradient(45deg,#ffd43b 0 14px,#ff6b6b 14px 28px)}
+body[data-skin=sushi]{--bg:#121212;--fg:#f5f5f5;--card:#1c1c1c;--accent:#e5383b;--accent-fg:#fff;--line:#333;--muted:#a3a3a3;--cover:linear-gradient(135deg,#e5383b,#6b0f12)}
+body[data-skin=brasa]{--bg:#2b1d14;--fg:#fff1e0;--card:#3a281b;--accent:#ff7a1a;--accent-fg:#2b1d14;--line:#5a4030;--muted:#d2b8a0;--head:Georgia,serif;--cover:linear-gradient(135deg,#ff7a1a,#7a2e0a)}
+/* ===== 6 ESTRUTURAS (como o cardápio é organizado) ===== */
+.cover{display:block;height:150px;margin:4px 0 0;border-radius:18px;background:var(--cover,none) center/cover}
+.chips{display:none}
+/* 1 LISTA: capa larga e itens em linhas */
+body[data-layout=lista] .cover,body:not([data-layout]) .cover{margin:0 -12px;border-radius:0;height:170px}
+body[data-layout=lista] h2,body:not([data-layout]) h2{border-left:6px solid var(--accent);padding-left:10px;font-size:20px}
+/* 2 GRADE: cards em 2 colunas com foto em cima */
+body[data-layout=grade] header.hero{text-align:center}
+body[data-layout=grade] .info{justify-content:center}
+body[data-layout=grade] .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+body[data-layout=grade] .item{flex-direction:column;align-items:stretch;margin:0;border-radius:22px;gap:10px}
+body[data-layout=grade] .pic{width:100%;height:130px}
+body[data-layout=grade] .add{width:100%}
+body[data-layout=grade] .qty{justify-content:center}
+/* 3 RECEITA: moldura dupla, papel e linhas tracejadas */
+body[data-layout=receita] header.hero{border:3px double var(--accent);border-radius:8px;padding:22px 16px;margin-top:18px;text-align:center;background:var(--card)}
+body[data-layout=receita] .info{justify-content:center}
+body[data-layout=receita] .cover{height:140px;border:3px double var(--accent);border-radius:8px;margin-top:14px}
+body[data-layout=receita] h2{text-align:center;font-style:italic;border-bottom:2px dashed var(--line);padding-bottom:8px}
+body[data-layout=receita] .item{background:transparent;border:0;border-bottom:1px dashed var(--line);border-radius:0;padding:12px 4px}
+body[data-layout=receita] .pic{border-radius:6px;border:2px solid var(--line)}
+/* 4 FAIXA: cabeçalho de cor cheia e seções em barras */
+body[data-layout=faixa] header.hero{background:var(--accent);color:var(--accent-fg);margin:0 -12px;padding:30px 16px 22px;border-bottom:6px double #fff5}
+body[data-layout=faixa] header.hero .cat{color:var(--accent-fg);opacity:.85}
+body[data-layout=faixa] header.hero .info span{background:#0003;border-color:#fff3;color:var(--accent-fg)}
+body[data-layout=faixa] .cover{display:none}
+body[data-layout=faixa] h2{background:var(--fg);color:var(--bg);padding:6px 14px;border-radius:6px;font-size:18px;letter-spacing:.06em;text-transform:uppercase}
+body[data-layout=faixa] .item{background:transparent;border-width:0 0 1px 0;border-radius:0;padding:10px 4px}
+/* 5 VITRINE: foto grande, uma por linha, capa por trás do título */
+body[data-layout=vitrine] header.hero{margin:0 -12px;padding:70px 16px 22px;color:#fff;background:linear-gradient(180deg,rgba(0,0,0,.05),rgba(0,0,0,.75)),var(--cover,#000) center/cover}
+body[data-layout=vitrine] header.hero .cat{color:#ffd9a8}
+body[data-layout=vitrine] header.hero .info span{background:#0006;border-color:#fff3;color:#fff}
+body[data-layout=vitrine] .cover{display:none}
+body[data-layout=vitrine] .item{flex-direction:column;align-items:stretch;border-radius:20px;gap:10px;padding:0 0 14px;overflow:hidden}
+body[data-layout=vitrine] .item .txt,body[data-layout=vitrine] .item .add,body[data-layout=vitrine] .item .qty{margin:0 14px}
+body[data-layout=vitrine] .item:not(:has(.pic)){padding-top:14px}
+body[data-layout=vitrine] .pic{width:100%;height:200px;border-radius:0}
+/* 6 COMPACTO: lista densa com atalhos de categoria no topo */
+body[data-layout=compacto] .cover{display:none}
+body[data-layout=compacto] header.hero{padding:22px 0 8px}
+body[data-layout=compacto] h1{font-size:clamp(26px,6vw,34px)}
+body[data-layout=compacto] .chips{display:flex;gap:8px;overflow-x:auto;position:sticky;top:0;background:var(--bg);padding:10px 0;z-index:4;margin-bottom:4px}
+body[data-layout=compacto] .chips a{flex:none;padding:8px 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--fg);font-weight:800;font-size:14px;text-decoration:none}
+body[data-layout=compacto] h2{font-size:18px;margin:16px 0 6px;scroll-margin-top:60px}
+body[data-layout=compacto] .item{padding:8px 10px;border-radius:12px;margin-bottom:6px}
+body[data-layout=compacto] .item b{font-size:16px}
+body[data-layout=compacto] .desc{font-size:13px;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+body[data-layout=compacto] .pic{width:56px;height:56px;border-radius:10px}
+body[data-layout=compacto] .add{min-height:44px;padding:8px 14px}
+@media(max-width:380px){body[data-layout=grade] .grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -113,11 +128,13 @@ function renderMenu(){
   app.append(h('div',{class:'cover','aria-hidden':'true'}));
   if(!items.length){app.append(h('div',{class:'empty'},'Esta loja ainda está montando o cardápio. Volte em breve!'));return}
   const groups=new Map();items.forEach(i=>{if(!groups.has(i.category))groups.set(i.category,[]);groups.get(i.category).push(i)});
+  app.append(h('nav',{class:'chips','aria-label':'Categorias'},[...groups.keys()].map((c,n)=>h('a',{href:'#cat'+n},c))));
+  let catN=0;
   for(const [cat,list] of groups){
-    app.append(h('h2',{},cat));
+    app.append(h('h2',{id:'cat'+(catN++)},cat));
     const grid=h('div',{class:'grid'});app.append(grid);
     list.forEach(i=>{const q=cart.get(i.id)||0;
-      grid.append(h('div',{class:'item'},h('div',{},h('b',{},i.name),i.description?h('div',{class:'desc'},i.description):null,h('div',{class:'price'},money(i.price_cents))),
+      grid.append(h('div',{class:'item'},i.has_photo?h('img',{class:'pic',src:'/api/photo/'+i.id+'?v='+encodeURIComponent(i.image_updated_at||''),alt:i.name,loading:'lazy',width:'88',height:'88'}):null,h('div',{class:'txt'},h('b',{},i.name),i.description?h('div',{class:'desc'},i.description):null,h('div',{class:'price'},money(i.price_cents))),
         q?h('div',{class:'qty'},h('button',{type:'button','aria-label':'Tirar um '+i.name,onclick:()=>add(i.id,-1)},'−'),h('b',{},q),h('button',{type:'button','aria-label':'Adicionar um '+i.name,onclick:()=>add(i.id,1)},'+')):h('button',{class:'add',type:'button',onclick:()=>add(i.id,1)},'Adicionar')));
     });
   }
@@ -172,7 +189,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
     const r=await fetch('/api/public/store?slug='+encodeURIComponent(slug));
     if(!r.ok){$('app').textContent='';$('app').append(h('div',{class:'empty'},r.status===404?'Loja não encontrada. Confira o link.':'Não foi possível carregar o cardápio. Tente de novo.'));return}
     const d=await r.json();store=d.store;items=d.items;
-    document.body.dataset.theme=store.theme||'urbano';document.title=store.name+' — Cardápio';
+    document.body.dataset.layout=store.layout||'lista';document.body.dataset.skin=store.skin||'urbano';document.title=store.name+' — Cardápio';
     renderMenu();renderBar();
   }catch{$('app').textContent='';$('app').append(h('div',{class:'empty'},'Não foi possível carregar o cardápio. Tente de novo.'))}
 })();
