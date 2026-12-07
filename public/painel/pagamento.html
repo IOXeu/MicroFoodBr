@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Receber pagamento — MicroFoodBR</title>
+<link rel="stylesheet" href="/painel/estilo.css">
+</head>
+<body>
+<div class="shell">
+  <header class="top"><a class="brand" href="/painel/"><span>M</span>microfoodbr</a><div class="top-actions"><a class="ghost" href="/painel/">← Painel</a><button id="logout" class="ghost" type="button">Sair</button></div></header>
+  <div class="card">
+    <h1>Receber pagamento online</h1>
+    <p>Seus clientes pagam pelo <b>Pix</b> ou <b>cartão</b> direto na sua loja, e o dinheiro cai na <b>sua conta do Mercado Pago</b>. Boleto não é aceito.</p>
+    <p>Você precisa ter uma conta no Mercado Pago. Ao tocar em "Conectar", o Mercado Pago vai pedir a sua autorização.</p>
+    <div id="state" class="msg" role="status" aria-live="polite">Carregando…</div>
+    <div class="actions">
+      <button id="connect" class="btn" type="button" hidden>Conectar Mercado Pago</button>
+      <button id="disconnect" class="ghost" type="button" hidden>Desconectar</button>
+    </div>
+    <div id="msg" class="msg" role="status" aria-live="polite"></div>
+  </div>
+</div>
+<script src="/painel/comum.js"></script>
+<script>
+async function mpFetch(path,method){
+  const r=await fetch(path,{method:method||'GET',headers:{'content-type':'application/json'},body:method==='POST'?'{}':undefined});
+  const d=await r.json().catch(()=>({}));
+  if(r.status===401){location.href='/painel/';throw new Error('Entre no painel primeiro.')}
+  if(!r.ok)throw new Error(d.error||'Algo deu errado. Tente de novo.');
+  return d;
+}
+async function refresh(){
+  try{
+    const d=await mpFetch('/api/merchant/mp/status');
+    $('state').textContent=d.connected?'✔ Conectado. Seus clientes já podem pagar online na sua loja.':'Ainda não conectado. Sua loja só recebe pedidos pelo WhatsApp.';
+    $('connect').hidden=d.connected;$('disconnect').hidden=!d.connected;
+  }catch(e){say($('state'),e.message,true)}
+}
+$('connect').addEventListener('click',async()=>{
+  $('connect').disabled=true;say($('msg'),'Abrindo o Mercado Pago…');
+  try{const d=await mpFetch('/api/merchant/mp/connect','POST');location.href=d.url}
+  catch(e){say($('msg'),e.message,true);$('connect').disabled=false}
+});
+let armed=false;
+$('disconnect').addEventListener('click',async()=>{
+  if(!armed){armed=true;$('disconnect').textContent='Confirmar: desconectar';return}
+  armed=false;$('disconnect').textContent='Desconectar';
+  try{await mpFetch('/api/merchant/mp/disconnect','POST');say($('msg'),'Desconectado. Sua loja volta a receber pedidos só pelo WhatsApp.');await refresh()}
+  catch(e){say($('msg'),e.message,true)}
+});
+const q=new URLSearchParams(location.search).get('mp');
+if(q==='ok')say($('msg'),'Mercado Pago conectado com sucesso! ✔');
+else if(q==='negado')say($('msg'),'Você não autorizou a conexão. Toque em "Conectar" para tentar de novo.',true);
+else if(q==='erro')say($('msg'),'Não foi possível conectar agora. Tente de novo em instantes.',true);
+refresh();
+</script>
+</body>
+</html>
