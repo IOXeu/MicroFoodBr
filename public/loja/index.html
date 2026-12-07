@@ -138,20 +138,27 @@ function openCheckout(){
   const bE=h('button',{type:'button','aria-pressed':'true'},'Entrega'),bR=h('button',{type:'button','aria-pressed':'false'},'Retirar na loja');
   const setF=v=>{fulfillment=v;bE.setAttribute('aria-pressed',String(v==='entrega'));bR.setAttribute('aria-pressed',String(v==='retirada'));addrWrap.hidden=v==='retirada'};
   bE.addEventListener('click',()=>setF('entrega'));bR.addEventListener('click',()=>setF('retirada'));seg.append(bE,bR);setF(fulfillment);
-  const send=h('button',{class:'go',type:'button',style:'width:100%;margin-top:16px'},'Enviar pedido');
+  let payMode=store.onlinePayment?'online':'whatsapp';
+  const sendLabel=()=>payMode==='online'?'Ir para o pagamento':'Enviar pedido';
+  const paySeg=h('div',{class:'seg'});
+  const bP=h('button',{type:'button','aria-pressed':'true'},'Pagar agora (Pix ou cartão)'),bW=h('button',{type:'button','aria-pressed':'false'},'Combinar pelo WhatsApp');
+  const setP=v=>{payMode=v;bP.setAttribute('aria-pressed',String(v==='online'));bW.setAttribute('aria-pressed',String(v!=='online'));send.textContent=sendLabel()};
+  bP.addEventListener('click',()=>setP('online'));bW.addEventListener('click',()=>setP('whatsapp'));paySeg.append(bP,bW);
+  const send=h('button',{class:'go',type:'button',style:'width:100%;margin-top:16px'},sendLabel());
   send.addEventListener('click',async()=>{
-    err.textContent='';send.disabled=true;send.textContent='Enviando…';
+    err.textContent='';send.disabled=true;send.textContent=payMode==='online'?'Abrindo o pagamento…':'Enviando…';
     try{
-      const body={slug,customerName:name.value,customerPhone:phone.value,fulfillment,deliveryAddress:addr.value,notes:notes.value,website:$('cweb').value,items:[...cart].map(([menuItemId,quantity])=>({menuItemId,quantity}))};
+      const body={slug,customerName:name.value,customerPhone:phone.value,fulfillment,deliveryAddress:addr.value,notes:notes.value,website:$('cweb').value,payOnline:payMode==='online',items:[...cart].map(([menuItemId,quantity])=>({menuItemId,quantity}))};
       const r=await fetch('/api/public/order',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
       const d=await r.json().catch(()=>({}));
       if(!r.ok)throw new Error(d.error||'Não foi possível enviar o pedido. Tente de novo.');
+      if(d.payUrl){location.href=d.payUrl;return}
       done(d,{name:name.value,fulfillment,address:addr.value});
-    }catch(e){err.textContent=e.message;send.disabled=false;send.textContent='Enviar pedido'}
+    }catch(e){err.textContent=e.message;send.disabled=false;send.textContent=sendLabel()}
   });
   box.append(h('h2',{id:'m-title',style:'margin-top:0'},'Seu pedido'),
     h('div',{class:'sum'},[...cart].map(([id,q])=>h('div',{},h('span',{},q+'× '+byId(id).name),h('b',{},money(byId(id).price_cents*q)))),h('div',{style:'font-size:20px;margin-top:6px'},h('b',{},'Total'),h('b',{},money(total())))),
-    seg,h('label',{for:'cname'},'Seu nome'),name,h('label',{for:'cphone'},'Seu WhatsApp'),phone,addrWrap,h('label',{for:'cnotes'},'Observações (se quiser)'),notes,trap,err,send,
+    seg,h('label',{for:'cname'},'Seu nome'),name,h('label',{for:'cphone'},'Seu WhatsApp'),phone,addrWrap,h('label',{for:'cnotes'},'Observações (se quiser)'),notes,store.onlinePayment?h('div',{style:'margin-top:14px;font-weight:700'},'Como quer pagar?'):null,store.onlinePayment?paySeg:null,trap,err,send,
     h('button',{class:'ghost',type:'button',style:'width:100%;margin-top:10px',onclick:closeModal},'Voltar ao cardápio'));
   $('modal').classList.add('open');name.focus();
 }
@@ -164,6 +171,20 @@ function done(order,c){
     wa.length>=10?h('a',{class:'wa',href:'https://wa.me/55'+wa+'?text='+encodeURIComponent(text),target:'_blank',rel:'noopener noreferrer'},'Avisar a loja no WhatsApp'):null,
     h('button',{class:'ghost',type:'button',style:'width:100%;margin-top:10px',onclick:()=>{cart.clear();closeModal();renderMenu();renderBar();window.scrollTo({top:0})}},'Fazer outro pedido'));
 }
+async function payResult(id){
+  const box=$('box');box.textContent='';
+  const title=h('h2',{id:'m-title',style:'margin-top:0'},'Pedido nº '+id);
+  const msg=h('p',{style:'color:var(--muted)'},'Estamos confirmando o seu pagamento…');
+  box.append(title,msg,h('button',{class:'ghost',type:'button',style:'width:100%;margin-top:10px',onclick:()=>{closeModal();history.replaceState(null,'',location.pathname)}},'Ver o cardápio'));
+  $('modal').classList.add('open');
+  for(let i=0;i<8;i++){
+    try{const r=await fetch('/api/public/order/status?slug='+encodeURIComponent(slug)+'&id='+id);const d=await r.json();
+      if(d.paid){title.textContent='Pagamento confirmado! ✔';msg.textContent='Seu pedido nº '+id+' foi pago e já está com a loja. Obrigado!';return}
+    }catch{}
+    await new Promise(ok=>setTimeout(ok,3000));
+  }
+  msg.textContent='Ainda não recebemos a confirmação do pagamento. Se você já pagou, ela chega em instantes e a loja vê o seu pedido assim que confirmar.';
+}
 $('send').addEventListener('click',openCheckout);
 $('modal').addEventListener('click',e=>{if(e.target===$('modal'))closeModal()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
@@ -174,6 +195,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
     const d=await r.json();store=d.store;items=d.items;
     document.body.dataset.theme=store.theme||'urbano';document.title=store.name+' — Cardápio';
     renderMenu();renderBar();
+    const pg=new URLSearchParams(location.search).get('pago');if(/^\d{1,12}$/.test(pg||''))payResult(Number(pg));
   }catch{$('app').textContent='';$('app').append(h('div',{class:'empty'},'Não foi possível carregar o cardápio. Tente de novo.'))}
 })();
 </script>
