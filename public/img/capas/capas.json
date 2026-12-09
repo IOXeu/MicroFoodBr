@@ -1,0 +1,302 @@
+[
+  {
+    "id": "bar-01",
+    "nicho": "bar",
+    "arquivo": "/img/capas/bar-01.webp",
+    "mini": "/img/capas/bar-01-mini.webp",
+    "foco": "50% 50%",
+    "alto": false,
+    "texto_na_foto": false,
+    "descricao": "onion rings com cerveja e molho"
+  },
+  {
+    "id": "bar-02",
+    "nicho": "bar",
+    "arquivo": "/img/capas/bar-02.webp",
+    "mini": "/img/capas/bar-02-mini.webp",
+    "foco": "50% 55%",
+    "alto": false,
+    "texto_na_foto": false,
+    "descricao": "frango frito com cerveja"
+  },
+  {
+    "id": "bar-03",
+    "nicho": "bar",
+    "arquivo": "/img/capas/bar-03.webp",
+    "mini": "/img/capas/bar-03-mini.webp",
+    "foco": "50% 55%",
+    "alto": false,
+    "texto_na_foto": false,
+    "descricao": "batata com cheddar e bacon e cerveja"
+  },
+  {
+    "id": "espetaria-01",
+    "nicho": "espetaria",
+    "arquivo": "/img/capas/espetaria-01.webp",
+    "mini": "/img/capas/espetaria-01-mini.webp",
+    "foco": "50% 50%",
+    "alto": false,
+    "texto_na_foto": false,
+    "descricao": "espetinhos de carne, frango e linguiça com farofa"
+  },
+  {
+    "id": "espetaria-02",
+    "nicho": "espetaria",
+    "arquivo": "/img/capas/espetaria-02.webp",
+    "mini": "/img/capas/espetaria-02-mini.webp",
+    "foco": "50% 50%",
+    "alto": false,
+    "texto_na_foto": false,
+    "descricao": "espetos de carne e legumes na brasa"
+  },
+  {
+    "id": "espetaria-03",
+    "nicho": "espetaria",
+    "arquivo": "/img/capas/espetaria-03.webp",
+    "mini": "/img/capas/espetaria-03-mini.webp",
+    "foco": "50% 50%",
+    "alto": false,
+    "texto_na_foto": false,
+    "descricao": "espetos de carne e frango na brasa com fumaça"
+  },
+  {
+    "id": "lanches-01",
+    "nicho": "lanches",
+    "arquivo": "/img/capas/lanches-01.webp",
+    "mini": "/img/capas/lanches-01-mini.webp",
+    "foco": "50% 50%",
+    "alto": true,
+    "texto_na_foto": false,
+    "descricao": "hambúrguer cortado ao meio"
+  },
+  {
+    "id": "lanches-02",
+    "nicho": "lanches",
+    "arquivo": "/img/capas/lanches-02.webp",
+    "mini": "/img/capas/lanches-02-mini.webp",
+    "foco": "40% 50%",
+    "alto": false,
+    "texto_na_foto": false,
+    "descricao": "hambúrguer com queijo derretendo e onion rings"
+  },
+  {
+    "id": "lanches-03",
+    "nicho": "lanches",
+    "arquivo": "/img/capas/lanches-03.webp",
+    "mini": "/img/capas/lanches-03-mini.webp",
+    "foco": "50% 45%",
+    "alto": true,
+    "texto_na_foto": false,
+    "descricao": "hambúrguer duplo com bacon"
+  },
+  {
+    "id": "hotdog-01",
+    "nicho": "hotdog",
+    "arquivo": "/img/capas/hotdog-01.webp",
+    "mini": "/img/capas/hotdog-01-mini.webp",
+    "foco": "50% 50%",
+    "alto": false,
+    "texto_na_foto": false,
+    "descricao": "hot dog com batata frita em papel xadrez, vista de cima"
+  },
+  {
+    "id": "hotdog-02",
+    "nicho": "hotdog",
+    "arquivo": "/img/capas/hotdog-02.webp",
+    "mini": "/img/capas/hotdog-02-mini.webp",
+    "foco": "50% 50%",
+    "alto": false,
+    "texto_na_foto": false,
+    "descricao": "hot dog com cheddar e bacon"
+  },
+  {
+    "id": "hotdog-03",
+    "nicho": "hotdog",
+    "arquivo": "/img/capas/hotdog-03.webp",
+    "mini": "/img/capas/hotdog-03-mini.webp",
+    "foco": "50% 50%",
+    "alto": false,
+    "texto_na_foto": false,
+    "descricao": "hot dog com batata palha e milho"
+  },
+  {
+    "id": "pizza-01",
+    "nicho": "pizza",
+    "arquivo": "/img/capas/pizza-01.webp",
+    "mini": "/img/capas/pizza-01-mini.webp",
+    "foco": "50% 50%",
+    "alto": false,
+    "texto_na_foto": false,
+    "descricao": "fatia de pizza de pepperoni esticando o queijo"
+  },
+  {
+    "id": "pizza-02",
+    "nicho": "pizza",
+    "arquivo": "/img/capas/pizza-02.webp",
+    "mini": "/img/capas/pizza-02-mini.webp",
+    "foco": "50% 50%",
+    "alto": true,
+    "texto_na_foto": false,
+    "descricao": "pizza margherita vista de cima"
+  },
+  {
+    "id": "pizza-03",
+    "nicho": "pizza",
+    "arquivo": "/img/capas/pizza-03.webp",
+    "mini": "/img/capas/pizza-03-mini.webp",
+    "foco": "50% 50%",
+    "alto": true,
+    "texto_na_foto": false,
+    "descricao": "pizza de calabresa no forno a lenha"
+  },
+  {
+    "id": "salgados-01",
+    "nicho": "salgados",
+    "arquivo": "/img/capas/salgados-01.webp",
+    "mini": "/img/capas/salgados-01-mini.webp",
+    "foco": "50% 50%",
+    "alto": false,
+    "texto_na_foto": false,
+    "descricao": "cesta de coxinhas, pão de queijo e kibes em fundo claro"
+  },
+  {
+    "id": "salgados-02",
+    "nicho": "salgados",
+    "arquivo": "/img/capas/salgados-02.webp",
+    "mini": "/img/capas/salgados-02-mini.webp",
+    "foco": "50% 50%",
+    "alto": false,
+    "texto_na_foto": false,
+    "descricao": "coxinha aberta com cesta de salgados"
+  },
+  {
+    "id": "salgados-03",
+    "nicho": "salgados",
+    "arquivo": "/img/capas/salgados-03.webp",
+    "mini": "/img/capas/salgados-03-mini.webp",
+    "foco": "50% 50%",
+    "alto": false,
+    "texto_na_foto": false,
+    "descricao": "bandeja de salgados de festa"
+  },
+  {
+    "id": "salgados-04",
+    "nicho": "salgados",
+    "arquivo": "/img/capas/salgados-04.webp",
+    "mini": "/img/capas/salgados-04-mini.webp",
+    "foco": "50% 50%",
+    "alto": false,
+    "texto_na_foto": false,
+    "descricao": "empadas e pão de queijo na feira"
+  },
+  {
+    "id": "pastelaria-01",
+    "nicho": "pastelaria",
+    "arquivo": "/img/capas/pastelaria-01.webp",
+    "mini": "/img/capas/pastelaria-01-mini.webp",
+    "foco": "50% 50%",
+    "alto": false,
+    "texto_na_foto": true,
+    "descricao": "pastel de queijo abrindo, na feira"
+  },
+  {
+    "id": "pastelaria-02",
+    "nicho": "pastelaria",
+    "arquivo": "/img/capas/pastelaria-02.webp",
+    "mini": "/img/capas/pastelaria-02-mini.webp",
+    "foco": "50% 50%",
+    "alto": false,
+    "texto_na_foto": true,
+    "descricao": "pastéis de queijo e carne com caldo de cana"
+  },
+  {
+    "id": "doceria-01",
+    "nicho": "doceria",
+    "arquivo": "/img/capas/doceria-01.webp",
+    "mini": "/img/capas/doceria-01-mini.webp",
+    "foco": "50% 40%",
+    "alto": true,
+    "texto_na_foto": false,
+    "descricao": "bolo de chocolate com brigadeiros e velas"
+  },
+  {
+    "id": "doceria-02",
+    "nicho": "doceria",
+    "arquivo": "/img/capas/doceria-02.webp",
+    "mini": "/img/capas/doceria-02-mini.webp",
+    "foco": "50% 40%",
+    "alto": true,
+    "texto_na_foto": false,
+    "descricao": "fatia de bolo de morango com chantilly"
+  },
+  {
+    "id": "doceria-03",
+    "nicho": "doceria",
+    "arquivo": "/img/capas/doceria-03.webp",
+    "mini": "/img/capas/doceria-03-mini.webp",
+    "foco": "50% 40%",
+    "alto": true,
+    "texto_na_foto": false,
+    "descricao": "bolo de chocolate com frutas vermelhas"
+  },
+  {
+    "id": "sorveteria-01",
+    "nicho": "sorveteria",
+    "arquivo": "/img/capas/sorveteria-01.webp",
+    "mini": "/img/capas/sorveteria-01-mini.webp",
+    "foco": "50% 45%",
+    "alto": true,
+    "texto_na_foto": true,
+    "descricao": "milkshake de chocolate"
+  },
+  {
+    "id": "sorveteria-02",
+    "nicho": "sorveteria",
+    "arquivo": "/img/capas/sorveteria-02.webp",
+    "mini": "/img/capas/sorveteria-02-mini.webp",
+    "foco": "50% 45%",
+    "alto": true,
+    "texto_na_foto": false,
+    "descricao": "taça de sorvete com 3 bolas"
+  },
+  {
+    "id": "acai-01",
+    "nicho": "acai",
+    "arquivo": "/img/capas/acai-01.webp",
+    "mini": "/img/capas/acai-01-mini.webp",
+    "foco": "50% 50%",
+    "alto": false,
+    "texto_na_foto": false,
+    "descricao": "tigela de açaí com banana, morango e granola"
+  },
+  {
+    "id": "restaurante-01",
+    "nicho": "restaurante",
+    "arquivo": "/img/capas/restaurante-01.webp",
+    "mini": "/img/capas/restaurante-01-mini.webp",
+    "foco": "50% 50%",
+    "alto": false,
+    "texto_na_foto": false,
+    "descricao": "carne na panela de barro com arroz e salada"
+  },
+  {
+    "id": "restaurante-02",
+    "nicho": "restaurante",
+    "arquivo": "/img/capas/restaurante-02.webp",
+    "mini": "/img/capas/restaurante-02-mini.webp",
+    "foco": "50% 50%",
+    "alto": false,
+    "texto_na_foto": false,
+    "descricao": "prato feito com bife, arroz, feijão e batata"
+  },
+  {
+    "id": "marmita-01",
+    "nicho": "marmita",
+    "arquivo": "/img/capas/marmita-01.webp",
+    "mini": "/img/capas/marmita-01-mini.webp",
+    "foco": "50% 50%",
+    "alto": false,
+    "texto_na_foto": false,
+    "descricao": "marmita de alumínio com arroz, feijão, frango e legumes"
+  }
+]
