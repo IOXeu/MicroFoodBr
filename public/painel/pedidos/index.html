@@ -19,7 +19,8 @@
 </div>
 <script src="/painel/comum.js"></script>
 <script>
-let view='open',lastOpen=null,armed=null;
+let view='open',lastOpen=null,armed=null,pending=[];
+const CHOICE={mp:'Pix ou cartão (Mercado Pago)',pix:'Pix direto',entrega_dinheiro:'Pagar na entrega: dinheiro',entrega_cartao:'Pagar na entrega: cartão',entrega_pix:'Pagar na entrega: Pix'};
 const NEXT={pending:['confirmed','Confirmar pedido'],confirmed:['preparing','Começar a preparar'],preparing:['ready','Pedido pronto'],ready:['delivered','Marcar como entregue']};
 async function change(id,body){try{await api('/api/merchant/orders/update',{id,...body});await load()}catch(e){say($('msg'),e.message,true)}}
 function card(o){
@@ -27,12 +28,17 @@ function card(o){
   const phoneDigits=String(o.customer_phone||'').replace(/\D/g,'');
   const acts=[];
   if(NEXT[o.status])acts.push(h('button',{class:'btn',type:'button',onclick:()=>change(o.id,{status:NEXT[o.status][0]})},NEXT[o.status][1]));
-  if(!o.paid&&o.status!=='cancelled'){['dinheiro','pix','cartao'].forEach(p=>acts.push(h('button',{class:'ghost small',type:'button',onclick:()=>change(o.id,{paid:true,paymentMethod:p})},'Recebi: '+PAY_LABEL[p])))}
+  const guess={pix:'pix',entrega_pix:'pix',entrega_cartao:'cartao',entrega_dinheiro:'dinheiro'}[o.pay_choice];
+  if(!o.paid&&o.status!=='cancelled'){
+    if(guess)acts.push(h('button',{class:'btn small',type:'button',onclick:()=>change(o.id,{paid:true,paymentMethod:guess})},'Recebi: '+PAY_LABEL[guess]));
+    ['dinheiro','pix','cartao'].filter(p=>p!==guess).forEach(p=>acts.push(h('button',{class:'ghost small',type:'button',onclick:()=>change(o.id,{paid:true,paymentMethod:p})},'Recebi: '+PAY_LABEL[p])));
+  }
   if(open){const c=h('button',{class:'ghost small',type:'button'},'Cancelar pedido');c.addEventListener('click',()=>{if(armed!==o.id){armed=o.id;c.textContent='Confirmar cancelamento';c.className='btn danger small';return}armed=null;change(o.id,{status:'cancelled'})});acts.push(c)}
   return h('div',{class:'card order'+(o.status==='pending'?' new':'')},
     h('div',{class:'row',style:'border:0;padding:0'},h('div',{},h('b',{style:'font-size:20px'},'Pedido #'+o.id),' ',h('span',{class:'meta'},brTime(o.created_at)+' · '+(SOURCE_LABEL[o.source]||o.source))),
       h('div',{},h('span',{class:'pill'+(o.status==='cancelled'?' bad':o.status==='pending'?' warn':'')},STATUS_LABEL[o.status]||o.status),' ',o.status==='cancelled'?null:h('span',{class:'pill'+(o.paid?'':' warn')},o.paid?('Pago'+(o.payment_method?' · '+PAY_LABEL[o.payment_method]:'')):'A receber'))),
     h('div',{},h('b',{},o.customer_name),phoneDigits.length>=10?[' · ',h('a',{href:'https://wa.me/55'+phoneDigits,target:'_blank',rel:'noopener noreferrer'},'WhatsApp '+maskPhone(phoneDigits))]:null),
+    o.pay_choice&&CHOICE[o.pay_choice]?h('div',{style:'font-weight:800;margin:6px 0'},o.paid?('✔ '+CHOICE[o.pay_choice]+' · pago'):o.pay_choice==='pix'?('⏳ Pix direto: aguardando você conferir no banco'):('💰 '+CHOICE[o.pay_choice]+' · a receber')):null,
     o.delivery_address?h('div',{class:'meta'},'Entrega: '+o.delivery_address):null,
     o.notes?h('div',{class:'meta'},'Obs.: '+o.notes):null,
     h('ul',{class:'items'},(o.items||[]).map(i=>h('li',{},i.quantity+'× '+i.name+' — '+money(i.subtotalCents)))),
@@ -44,6 +50,10 @@ async function load(){
     const d=await api('/api/merchant/orders?view='+view);const box=$('orders');box.textContent='';
     if(view==='open'){const n=d.orders.length;document.title=(n?'('+n+') ':'')+'Pedidos — MicroFoodBR';
       if(lastOpen!==null&&n>lastOpen)say($('msg'),'Chegou pedido novo! ✔');else if(lastOpen!==null&&n<=lastOpen&&$('msg').textContent.startsWith('Chegou'))say($('msg'),'');lastOpen=n}
+    pending=d.orders.filter(o=>!o.paid&&o.status!=='cancelled').map(o=>o.id);
+    if(pending.length>1){const all=h('button',{class:'ghost',type:'button',style:'width:100%;margin-bottom:12px'},'Marcar todos como recebidos ('+pending.length+')');
+      let sure=false;all.addEventListener('click',async()=>{if(!sure){sure=true;all.textContent='Confirmar: já conferi no banco e recebi os '+pending.length+' pedidos';all.className='btn';return}
+        sure=false;try{await api('/api/merchant/orders/mark-paid',{ids:pending});await load()}catch(e){say($('msg'),e.message,true)}});box.append(all)}
     if(!d.orders.length){box.append(h('div',{class:'card empty'},view==='open'?'Nenhum pedido em aberto agora.':'Nenhum pedido ainda.'));return}
     d.orders.forEach(o=>box.append(card(o)));
   }catch(e){say($('msg'),e.message,true)}
