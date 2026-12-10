@@ -11,7 +11,23 @@
   <header class="top"><a class="brand" href="/painel/"><span>M</span>microfoodbr</a><div class="top-actions"><a class="ghost" href="/painel/">← Painel</a><button id="logout" class="ghost" type="button">Sair</button></div></header>
   <div class="card">
     <h1>Receber pagamento online</h1>
-    <p>Seus clientes pagam pelo <b>Pix</b> ou <b>cartão</b> direto na sua loja, e o dinheiro cai na <b>sua conta do Mercado Pago</b>. Boleto não é aceito.</p>
+    <p>Escolha como seus clientes podem pagar. Você pode usar uma opção, as duas, ou nenhuma (aí o cliente paga na entrega).</p>
+  </div>
+  <div class="card">
+    <h2 style="margin-top:0">Pix direto na sua conta</h2>
+    <p>Você cadastra a sua <b>chave Pix</b> (de qualquer banco, como Nubank, Itaú, Caixa) e o cliente paga pelo app do banco dele com o Pix copia e cola. O dinheiro cai direto na sua conta, sem taxa do app.</p>
+    <p><b>Atenção:</b> o app não sabe sozinho que o Pix chegou. Em cada pedido você confere no app do seu banco e toca em <b>"Recebi"</b>.</p>
+    <label>Tipo da chave<select id="pixType"><option value="">Escolha…</option><option value="cpf_cnpj">CPF ou CNPJ</option><option value="celular">Celular</option><option value="email">E-mail</option><option value="aleatoria">Chave aleatória</option></select></label>
+    <label>Sua chave Pix<input id="pixKey" type="text" maxlength="80" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Digite ou cole a chave"></label>
+    <div id="pixState" class="msg" role="status" aria-live="polite"></div>
+    <div class="actions">
+      <button id="pixSave" class="btn" type="button">Salvar chave Pix</button>
+      <button id="pixRemove" class="ghost" type="button" hidden>Remover chave Pix</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2 style="margin-top:0">Mercado Pago (Pix e cartão)</h2>
+    <p>Seus clientes pagam pelo <b>Pix</b> ou <b>cartão</b> direto na sua loja, o pagamento é <b>confirmado sozinho</b> e o dinheiro cai na <b>sua conta do Mercado Pago</b>. Boleto não é aceito.</p>
     <p>Você precisa ter uma conta no Mercado Pago. Ao tocar em "Conectar", o Mercado Pago vai pedir a sua autorização.</p>
     <div id="state" class="msg" role="status" aria-live="polite">Carregando…</div>
     <div class="actions">
@@ -53,6 +69,30 @@ const q=new URLSearchParams(location.search).get('mp');
 if(q==='ok')say($('msg'),'Mercado Pago conectado com sucesso! ✔');
 else if(q==='negado')say($('msg'),'Você não autorizou a conexão. Toque em "Conectar" para tentar de novo.',true);
 else if(q==='erro')say($('msg'),'Não foi possível conectar agora. Tente de novo em instantes.',true);
+function pixTypeOf(k){return k.startsWith('+')?'celular':k.includes('@')?'email':/^\d{11}$|^\d{14}$/.test(k)?'cpf_cnpj':k.includes('-')?'aleatoria':''}
+function pixShow(k){
+  $('pixKey').value=k||'';$('pixType').value=k?pixTypeOf(k):'';$('pixRemove').hidden=!k;
+  $('pixState').textContent=k?'✔ Pix direto ligado. Seus clientes já veem "Pagar com Pix" na sua loja.':'Ainda sem chave Pix cadastrada.';
+}
+async function pixLoad(){try{const d=await mpFetch('/api/merchant/pix');pixShow(d.pixKey)}catch(e){say($('pixState'),e.message,true)}}
+$('pixSave').addEventListener('click',async()=>{
+  $('pixSave').disabled=true;
+  try{const r=await fetch('/api/merchant/pix',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({type:$('pixType').value,key:$('pixKey').value})});
+    const d=await r.json().catch(()=>({}));if(r.status===401){location.href='/painel/';return}
+    if(!r.ok)throw new Error(d.error||'Não foi possível salvar. Tente de novo.');
+    pixShow(d.pixKey);say($('pixState'),'✔ Chave Pix salva. Seus clientes já veem "Pagar com Pix" na sua loja.')}
+  catch(e){say($('pixState'),e.message,true)}
+  $('pixSave').disabled=false;
+});
+let pixArmed=false;
+$('pixRemove').addEventListener('click',async()=>{
+  if(!pixArmed){pixArmed=true;$('pixRemove').textContent='Confirmar: remover';return}
+  pixArmed=false;$('pixRemove').textContent='Remover chave Pix';
+  try{const r=await fetch('/api/merchant/pix',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({remove:true})});
+    if(!r.ok)throw new Error('Não foi possível remover. Tente de novo.');pixShow('');say($('pixState'),'Chave Pix removida. A loja não mostra mais "Pagar com Pix".')}
+  catch(e){say($('pixState'),e.message,true)}
+});
+pixLoad();
 refresh();
 </script>
 </body>
