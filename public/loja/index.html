@@ -30,6 +30,7 @@ label{display:block;font-weight:800;font-size:15px;margin:14px 0 0}
 input,textarea{display:block;width:100%;margin-top:6px;padding:15px 14px;min-height:56px;border:1px solid var(--line);border-radius:12px;font:inherit;background:var(--card);color:var(--fg)}
 input:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.seg button{min-height:56px;border:2px solid var(--line);border-radius:14px;background:var(--card);color:var(--fg);font-weight:800}.seg button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.seg[hidden]{display:none}.pays{display:grid;gap:8px;margin-top:10px}.pays button{min-height:56px;border:2px solid var(--line);border-radius:14px;background:var(--card);color:var(--fg);font-weight:800;text-align:left;padding:10px 16px}.pays button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}.pays small{display:block;font-weight:600;opacity:.85}.code{font:14px/1.4 ui-monospace,monospace;word-break:break-all;min-height:96px}
 .sum{border-top:1px solid var(--line);margin-top:14px;padding-top:10px}.sum div{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
 .ghost{min-height:52px;padding:10px 18px;border:1px solid var(--line);border-radius:14px;background:transparent;color:var(--fg);font-weight:800}
 .wa{display:flex;align-items:center;justify-content:center;min-height:60px;border-radius:14px;background:#1f9d55;color:#fff;font-weight:850;text-decoration:none;font-size:18px;margin-top:14px}
@@ -162,38 +163,65 @@ function openCheckout(){
   const bE=h('button',{type:'button','aria-pressed':'true'},'Entrega'),bR=h('button',{type:'button','aria-pressed':'false'},'Retirar na loja');
   const setF=v=>{fulfillment=v;bE.setAttribute('aria-pressed',String(v==='entrega'));bR.setAttribute('aria-pressed',String(v==='retirada'));addrWrap.hidden=v==='retirada'};
   bE.addEventListener('click',()=>setF('entrega'));bR.addEventListener('click',()=>setF('retirada'));seg.append(bE,bR);setF(fulfillment);
-  let payMode=store.onlinePayment?'online':'whatsapp';
-  const sendLabel=()=>payMode==='online'?'Ir para o pagamento':'Enviar pedido';
-  const paySeg=h('div',{class:'seg'});
-  const bP=h('button',{type:'button','aria-pressed':'true'},'Pagar agora (Pix ou cartão)'),bW=h('button',{type:'button','aria-pressed':'false'},'Combinar pelo WhatsApp');
-  const setP=v=>{payMode=v;bP.setAttribute('aria-pressed',String(v==='online'));bW.setAttribute('aria-pressed',String(v!=='online'));send.textContent=sendLabel()};
-  bP.addEventListener('click',()=>setP('online'));bW.addEventListener('click',()=>setP('whatsapp'));paySeg.append(bP,bW);
+  const opts=[];
+  if(store.onlinePayment)opts.push(['mp','Pix ou cartão','Pelo Mercado Pago, o pagamento é confirmado na hora']);
+  if(store.pixDirect)opts.push(['pix','Pagar com Pix','Pelo app do seu banco (Nubank, Itaú, Caixa...), com Pix copia e cola']);
+  opts.push(['entrega','Pagar na entrega','Dinheiro, cartão ou Pix quando receber']);
+  let payKey=opts[0][0],subKey='dinheiro';
+  const paysBox=h('div',{class:'pays',role:'group','aria-label':'Como quer pagar'});
+  const subSeg=h('div',{class:'seg',style:'grid-template-columns:1fr 1fr 1fr'});
+  const payBtns=new Map(),subBtns=new Map();
+  const sendLabel=()=>payKey==='mp'?'Ir para o pagamento':payKey==='pix'?'Fazer o pedido e ver o Pix':'Enviar pedido';
+  const refreshPay=()=>{payBtns.forEach((b,k)=>b.setAttribute('aria-pressed',String(k===payKey)));subBtns.forEach((b,k)=>b.setAttribute('aria-pressed',String(k===subKey)));subSeg.hidden=payKey!=='entrega';send.textContent=sendLabel()};
+  opts.forEach(([k,t,d])=>{const b=h('button',{type:'button','aria-pressed':'false'},t,h('small',{},d));b.addEventListener('click',()=>{payKey=k;refreshPay()});payBtns.set(k,b);paysBox.append(b)});
+  [['dinheiro','Dinheiro'],['cartao','Cartão'],['pix','Pix']].forEach(([k,t])=>{const b=h('button',{type:'button','aria-pressed':'false'},t);b.addEventListener('click',()=>{subKey=k;refreshPay()});subBtns.set(k,b);subSeg.append(b)});
   const send=h('button',{class:'go',type:'button',style:'width:100%;margin-top:16px'},sendLabel());
+  refreshPay();
   send.addEventListener('click',async()=>{
-    err.textContent='';send.disabled=true;send.textContent=payMode==='online'?'Abrindo o pagamento…':'Enviando…';
+    err.textContent='';send.disabled=true;send.textContent=payKey==='mp'?'Abrindo o pagamento…':'Enviando…';
     try{
-      const body={slug,customerName:name.value,customerPhone:phone.value,fulfillment,deliveryAddress:addr.value,notes:notes.value,website:$('cweb').value,payOnline:payMode==='online',items:[...cart].map(([menuItemId,quantity])=>({menuItemId,quantity}))};
+      const body={slug,customerName:name.value,customerPhone:phone.value,fulfillment,deliveryAddress:addr.value,notes:notes.value,website:$('cweb').value,payChoice:payKey==='entrega'?'entrega_'+subKey:payKey,items:[...cart].map(([menuItemId,quantity])=>({menuItemId,quantity}))};
       const r=await fetch('/api/public/order',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
       const d=await r.json().catch(()=>({}));
       if(!r.ok)throw new Error(d.error||'Não foi possível enviar o pedido. Tente de novo.');
       if(d.payUrl){location.href=d.payUrl;return}
-      done(d,{name:name.value,fulfillment,address:addr.value});
+      const ctx={name:name.value,fulfillment,address:addr.value,pay:payKey==='entrega'?'Vou pagar na entrega ('+({dinheiro:'dinheiro',cartao:'cartão',pix:'Pix'}[subKey])+')':''};
+      if(d.pixCode){showPix(d,ctx);return}
+      done(d,ctx);
     }catch(e){err.textContent=e.message;send.disabled=false;send.textContent=sendLabel()}
   });
   box.append(h('h2',{id:'m-title',style:'margin-top:0'},'Seu pedido'),
     h('div',{class:'sum'},[...cart].map(([id,q])=>h('div',{},h('span',{},q+'× '+byId(id).name),h('b',{},money(byId(id).price_cents*q)))),h('div',{style:'font-size:20px;margin-top:6px'},h('b',{},'Total'),h('b',{},money(total())))),
-    seg,h('label',{for:'cname'},'Seu nome'),name,h('label',{for:'cphone'},'Seu WhatsApp'),phone,addrWrap,h('label',{for:'cnotes'},'Observações (se quiser)'),notes,store.onlinePayment?h('div',{style:'margin-top:14px;font-weight:700'},'Como quer pagar?'):null,store.onlinePayment?paySeg:null,trap,err,send,
+    seg,h('label',{for:'cname'},'Seu nome'),name,h('label',{for:'cphone'},'Seu WhatsApp'),phone,addrWrap,h('label',{for:'cnotes'},'Observações (se quiser)'),notes,h('div',{style:'margin-top:14px;font-weight:700'},'Como quer pagar?'),paysBox,subSeg,trap,err,send,
     h('button',{class:'ghost',type:'button',style:'width:100%;margin-top:10px',onclick:closeModal},'Voltar ao cardápio'));
   $('modal').classList.add('open');name.focus();
 }
 function done(order,c){
   const lines=[...cart].map(([id,q])=>`${q}x ${byId(id).name} — ${money(byId(id).price_cents*q)}`);
-  const text=[`Olá! Acabei de fazer o pedido nº ${order.id} pelo cardápio:`,...lines,`Total: ${money(order.totalCents)}`,c.fulfillment==='retirada'?'Vou retirar na loja.':`Entrega em: ${c.address}`,`Nome: ${c.name}`].join('\n');
+  const text=[`Olá! Acabei de fazer o pedido nº ${order.id} pelo cardápio:`,...lines,`Total: ${money(order.totalCents)}`,c.fulfillment==='retirada'?'Vou retirar na loja.':`Entrega em: ${c.address}`,c.pay||'',`Nome: ${c.name}`].filter(Boolean).join('\n');
   const wa=String(store.whatsapp||'').replace(/\D/g,'');
   const box=$('box');box.textContent='';
   box.append(h('h2',{id:'m-title',style:'margin-top:0'},'Pedido enviado! ✔'),h('p',{style:'color:var(--muted)'},'Seu pedido nº '+order.id+' ('+money(order.totalCents)+') foi enviado para a loja.'),
     wa.length>=10?h('a',{class:'wa',href:'https://wa.me/55'+wa+'?text='+encodeURIComponent(text),target:'_blank',rel:'noopener noreferrer'},'Avisar a loja no WhatsApp'):null,
     h('button',{class:'ghost',type:'button',style:'width:100%;margin-top:10px',onclick:()=>{cart.clear();closeModal();renderMenu();renderBar();window.scrollTo({top:0})}},'Fazer outro pedido'));
+}
+function showPix(order,c){
+  const wa=String(store.whatsapp||'').replace(/\D/g,'');
+  const text=[`Olá! Fiz o pedido nº ${order.id} e paguei ${money(order.totalCents)} por Pix.`,`Nome: ${c.name}`].join('\n');
+  const code=h('textarea',{class:'code',readonly:'readonly',rows:'4','aria-label':'Código Pix copia e cola'});code.value=order.pixCode;
+  const ok=h('div',{class:'err',style:'color:#1f9d55',role:'status'});
+  const copy=h('button',{class:'go',type:'button',style:'width:100%;margin-top:12px'},'Copiar código Pix');
+  copy.addEventListener('click',async()=>{
+    try{await navigator.clipboard.writeText(order.pixCode)}catch{code.focus();code.select();try{document.execCommand('copy')}catch{}}
+    ok.textContent='Código copiado! Agora abra o app do seu banco.';
+  });
+  const box=$('box');box.textContent='';
+  box.append(h('h2',{id:'m-title',style:'margin-top:0'},'Pedido nº '+order.id+' enviado! Falta pagar o Pix'),
+    h('p',{style:'color:var(--muted)'},'Valor: '+money(order.totalCents)+'. No app do seu banco (Nubank, Itaú, Caixa...), escolha Pix, depois "Pix copia e cola", e cole o código abaixo.'),
+    code,copy,ok,
+    wa.length>=10?h('a',{class:'wa',href:'https://wa.me/55'+wa+'?text='+encodeURIComponent(text),target:'_blank',rel:'noopener noreferrer'},'Já paguei, avisar a loja'):null,
+    h('p',{style:'color:var(--muted);font-size:15px'},'A loja confere o pagamento e confirma o seu pedido.'),
+    h('button',{class:'ghost',type:'button',style:'width:100%;margin-top:6px',onclick:()=>{cart.clear();closeModal();renderMenu();renderBar();window.scrollTo({top:0})}},'Fazer outro pedido'));
 }
 async function payResult(id){
   const box=$('box');box.textContent='';
