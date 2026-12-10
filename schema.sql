@@ -21,6 +21,8 @@ CREATE TABLE IF NOT EXISTS merchants (
   opening_days TEXT,
   opening_hours TEXT,
   cep TEXT,
+  -- Chave Pix direta do lojista (criada sozinha pelo Worker na primeira vez que for usada)
+  pix_key TEXT,
   plan TEXT NOT NULL DEFAULT 'trial' CHECK (plan IN ('trial', 'monthly')),
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'past_due', 'suspended', 'cancelled')),
   trial_ends_at TEXT NOT NULL,
@@ -92,6 +94,8 @@ CREATE TABLE IF NOT EXISTS orders (
   -- Pagamento online (Mercado Pago do lojista). Em bancos já existentes, aplique migracao-pagamento.sql.
   online_pay INTEGER NOT NULL DEFAULT 0,
   mp_payment_id TEXT,
+  -- Forma de pagamento escolhida pelo cliente: mp, pix, entrega_dinheiro, entrega_cartao, entrega_pix (criada sozinha pelo Worker)
+  pay_choice TEXT,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (merchant_id) REFERENCES merchants(id) ON DELETE CASCADE

@@ -521,10 +521,11 @@ async function merchantSale(request, env) {
 async function merchantOrdersList(request, env, url) {
   const auth = await requireMerchant(request, env)
   if (auth.response) return auth.response
+  await ensurePixSchema(env)
   const openOnly = url.searchParams.get('view') !== 'all'
   const where = `AND NOT (online_pay = 1 AND paid = 0) ` + (openOnly ? `AND status IN (${OPEN_STATUSES.map(() => '?').join(', ')})` : '')
   const { results: orders } = await env.DB.prepare(`
-    SELECT id, customer_name, customer_phone, delivery_address, notes, total_cents, status, source, payment_method, paid, created_at
+    SELECT id, customer_name, customer_phone, delivery_address, notes, total_cents, status, source, payment_method, paid, pay_choice, created_at
     FROM orders WHERE merchant_id = ? ${where} ORDER BY id DESC LIMIT 100
   `).bind(auth.merchant.id, ...(openOnly ? OPEN_STATUSES : [])).all()
   if (orders.length) {
@@ -626,11 +627,16 @@ async function publicStore(url, env) {
   `).bind(m.id).all()
   let onlinePayment = false
   try { onlinePayment = !!(await env.DB.prepare('SELECT 1 AS ok FROM merchant_mp WHERE merchant_id = ?').bind(m.id).first()) } catch { /* tabela ainda não criada */ }
+  let pixDirect = false
+  try {
+    await ensurePixSchema(env)
+    pixDirect = !!(await env.DB.prepare("SELECT 1 AS ok FROM merchants WHERE id = ? AND pix_key IS NOT NULL AND pix_key != ''").bind(m.id).first())
+  } catch { /* coluna ainda não criada */ }
   return json({
     store: {
       name: m.business_name, category: m.category || '', layout: layoutToName(m.theme), skin: skinToName(m.skin), deliveryTime: m.delivery_time || '',
       openingDays: m.opening_days || '', openingHours: m.opening_hours || '', whatsapp: m.phone || '', city: m.city, state: m.state,
-      onlinePayment,
+      onlinePayment, pixDirect,
     },
     items: results,
   })
@@ -652,9 +658,12 @@ async function publicOrder(request, env) {
   if (!/^\d{10,11}$/.test(customerPhone)) return error('Informe o seu WhatsApp com DDD', 422)
   const fulfillment = body?.fulfillment === 'retirada' ? 'retirada' : 'entrega'
   if (fulfillment === 'entrega' && !address) return error('Informe o endereço de entrega', 422)
-  const m = await env.DB.prepare('SELECT id, status, business_name FROM merchants WHERE slug = ?').bind(slug).first()
+  await ensurePixSchema(env)
+  const m = await env.DB.prepare('SELECT id, status, business_name, city, pix_key FROM merchants WHERE slug = ?').bind(slug).first()
   if (!m || m.status !== 'active') return error('Loja não encontrada', 404)
-  const payOnline = body?.payOnline === true
+  const payChoice = PAY_CHOICES.includes(body?.payChoice) ? body.payChoice : (body?.payOnline === true ? 'mp' : '')
+  const payOnline = payChoice === 'mp'
+  if (payChoice === 'pix' && !m.pix_key) return error('Esta loja ainda não aceita Pix direto. Escolha outra forma de pagar', 409)
   let sellerToken = ''
   if (payOnline) {
     sellerToken = await merchantMpToken(env, m.id)
@@ -665,9 +674,14 @@ async function publicOrder(request, env) {
     deliveryAddress: fulfillment === 'entrega' ? address : null,
     notes: [fulfillment === 'retirada' ? 'Retirada na loja' : '', notes].filter(Boolean).join(' — '),
   })
-  if (!payOnline || placed.status !== 201) return placed
+  if (placed.status !== 201) return placed
   const order = await placed.json()
-  return await startOrderPayment(env, new URL(request.url), m, slug, order, sellerToken)
+  if (payChoice) {
+    try { await env.DB.prepare('UPDATE orders SET pay_choice = ? WHERE id = ?').bind(payChoice, order.id).run() } catch (err) { console.error('Falha ao guardar a forma de pagamento do pedido:', order.id, err) }
+  }
+  if (payOnline) return await startOrderPayment(env, new URL(request.url), m, slug, order, sellerToken)
+  if (payChoice === 'pix') return json({ ...order, pixCode: buildPixCode(m.pix_key, m.business_name, m.city, order.totalCents) }, 201)
+  return json(order, 201)
 }
 
 async function getMenu(url, env) {
@@ -1395,6 +1409,126 @@ async function publicOrderStatus(url, env) {
   return json({ paid: Number(row.paid) === 1 })
 }
 
+// ===== Pix direto (chave Pix do próprio lojista) e forma de pagamento escolhida pelo cliente =====
+// O dinheiro vai direto para a conta do lojista. O app NÃO consegue saber sozinho que o Pix chegou:
+// o pedido fica "aguardando confirmação" e o lojista toca em "Recebi" depois de conferir no banco.
+const PAY_CHOICES = ['mp', 'pix', 'entrega_dinheiro', 'entrega_cartao', 'entrega_pix']
+let pixSchemaReady = false
+
+// Cria no banco, sozinho, só o que falta: merchants.pix_key e orders.pay_choice
+async function ensurePixSchema(env) {
+  if (pixSchemaReady) return true
+  try {
+    const m = await env.DB.prepare('PRAGMA table_info(merchants)').all()
+    if (!(m.results || []).some((c) => c.name === 'pix_key')) await env.DB.prepare('ALTER TABLE merchants ADD COLUMN pix_key TEXT').run()
+    const o = await env.DB.prepare('PRAGMA table_info(orders)').all()
+    if (!(o.results || []).some((c) => c.name === 'pay_choice')) await env.DB.prepare('ALTER TABLE orders ADD COLUMN pay_choice TEXT').run()
+    pixSchemaReady = true
+    return true
+  } catch (err) {
+    console.error('Falha ao preparar as colunas do Pix direto:', err)
+    return false
+  }
+}
+
+function normalizePixKey(type, raw) {
+  const text = String(raw ?? '').trim()
+  if (type === 'cpf_cnpj') {
+    const d = text.replace(/\D/g, '')
+    if (d.length !== 11 && d.length !== 14) return { error: 'CPF deve ter 11 números e CNPJ deve ter 14' }
+    return { key: d }
+  }
+  if (type === 'celular') {
+    let d = text.replace(/\D/g, '')
+    if ((d.length === 12 || d.length === 13) && d.startsWith('55')) d = d.slice(2)
+    if (d.length !== 10 && d.length !== 11) return { error: 'Celular com DDD, por exemplo (17) 99999-9999' }
+    return { key: `+55${d}` }
+  }
+  if (type === 'email') {
+    const e = text.toLowerCase()
+    if (e.length > 77 || !/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(e)) return { error: 'E-mail inválido' }
+    return { key: e }
+  }
+  if (type === 'aleatoria') {
+    const k = text.toLowerCase()
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(k)) return { error: 'Chave aleatória inválida. Copie do app do banco, é um código com 36 caracteres' }
+    return { key: k }
+  }
+  return { error: 'Escolha o tipo da chave' }
+}
+
+function emv(id, value) {
+  return id + String(value.length).padStart(2, '0') + value
+}
+
+function pixCrc16(text) {
+  let crc = 0xffff
+  for (let i = 0; i < text.length; i++) {
+    crc ^= text.charCodeAt(i) << 8
+    for (let j = 0; j < 8; j++) crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff
+  }
+  return crc.toString(16).toUpperCase().padStart(4, '0')
+}
+
+function pixAscii(text, max) {
+  return String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 ]/g, '').trim().toUpperCase().slice(0, max)
+}
+
+// Pix "copia e cola" (BR Code estático) com o valor do pedido
+function buildPixCode(key, name, city, cents) {
+  const account = emv('00', 'br.gov.bcb.pix') + emv('01', key)
+  const body = emv('00', '01') + emv('01', '11') + emv('26', account) + emv('52', '0000') + emv('53', '986')
+    + emv('54', (cents / 100).toFixed(2)) + emv('58', 'BR')
+    + emv('59', pixAscii(name, 25) || 'LOJA') + emv('60', pixAscii(city, 15) || 'BRASIL')
+    + emv('62', emv('05', '***')) + '6304'
+  return body + pixCrc16(body)
+}
+
+async function merchantPixGet(request, env) {
+  const auth = await requireMerchant(request, env)
+  if (auth.response) return auth.response
+  await ensurePixSchema(env)
+  let row = null
+  try { row = await env.DB.prepare('SELECT pix_key FROM merchants WHERE id = ?').bind(auth.merchant.id).first() } catch { /* coluna ainda não criada */ }
+  return json({ pixKey: row?.pix_key || '' })
+}
+
+async function merchantPixSave(request, env) {
+  if (!sameOrigin(request)) return error('Origem não autorizada', 403)
+  const auth = await requireMerchant(request, env)
+  if (auth.response) return auth.response
+  let body
+  try { body = await readJson(request, 2_048) } catch { return error('Solicitação inválida') }
+  if (!(await ensurePixSchema(env))) return error('Não foi possível preparar o banco agora. Tente de novo em instantes', 500)
+  if (body?.remove === true) {
+    await env.DB.prepare('UPDATE merchants SET pix_key = NULL WHERE id = ?').bind(auth.merchant.id).run()
+    return json({ ok: true, pixKey: '' })
+  }
+  const parsed = normalizePixKey(cleanString(body?.type, 20), body?.key)
+  if (parsed.error) return error(parsed.error, 422)
+  await env.DB.prepare('UPDATE merchants SET pix_key = ? WHERE id = ?').bind(parsed.key, auth.merchant.id).run()
+  return json({ ok: true, pixKey: parsed.key })
+}
+
+// "Marcar todos como recebidos": só os pedidos enviados (ids) que ainda estão "a receber"
+async function merchantOrdersMarkPaid(request, env) {
+  if (!sameOrigin(request)) return error('Origem não autorizada', 403)
+  const auth = await requireMerchant(request, env)
+  if (auth.response) return auth.response
+  let body
+  try { body = await readJson(request, 4_096) } catch { return error('Solicitação inválida') }
+  const ids = Array.isArray(body?.ids) ? [...new Set(body.ids.map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 100) : []
+  if (!ids.length) return error('Nenhum pedido selecionado', 422)
+  await ensurePixSchema(env)
+  const res = await env.DB.prepare(`
+    UPDATE orders SET paid = 1,
+      payment_method = CASE pay_choice WHEN 'pix' THEN 'pix' WHEN 'entrega_pix' THEN 'pix' WHEN 'entrega_cartao' THEN 'cartao' WHEN 'entrega_dinheiro' THEN 'dinheiro' ELSE payment_method END,
+      updated_at = CURRENT_TIMESTAMP
+    WHERE merchant_id = ? AND paid = 0 AND status != 'cancelled' AND id IN (${ids.map(() => '?').join(', ')})
+  `).bind(auth.merchant.id, ...ids).run()
+  return json({ ok: true, updated: res.meta?.changes || 0 })
+}
+
 // ===== Guardiã do Repositório =====
 const GUARDIAN_MAX_CHARS = 12_000
 
@@ -1543,6 +1677,9 @@ export default {
       if (path === '/api/merchant/sale' && request.method === 'POST') return await merchantSale(request, env)
       if (path === '/api/merchant/orders' && request.method === 'GET') return await merchantOrdersList(request, env, url)
       if (path === '/api/merchant/orders/update' && request.method === 'POST') return await merchantOrderUpdate(request, env)
+      if (path === '/api/merchant/pix' && request.method === 'GET') return await merchantPixGet(request, env)
+      if (path === '/api/merchant/pix' && request.method === 'POST') return await merchantPixSave(request, env)
+      if (path === '/api/merchant/orders/mark-paid' && request.method === 'POST') return await merchantOrdersMarkPaid(request, env)
       if (path === '/api/merchant/summary' && request.method === 'GET') return await merchantSummary(request, env, url)
       if (path === '/api/merchant/mp/connect' && request.method === 'POST') return await mpConnectStart(request, env, url)
       if (path === '/api/merchant/mp/status' && request.method === 'GET') return await mpStatus(request, env)
