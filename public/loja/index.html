@@ -154,6 +154,7 @@ function initTheme(){
   b.style.setProperty('--cover','url('+(ok?store.coverUrl:'/img/capas/'+t.cover+'.webp')+')');
   if(t.fx){const fx=h('div',{class:'fx','aria-hidden':'true'});for(let n=0;n<t.fx;n++)fx.append(h('span',{},t.fxText||''));b.prepend(fx)}
   setTimeout(()=>{delete b.dataset.intro},1200);
+  new MutationObserver(()=>b.classList.toggle('modal-open',$('modal').classList.contains('open'))).observe($('modal'),{attributes:true,attributeFilter:['class']});
 }
 function tilt(root){
   if(!theme||matchMedia('(prefers-reduced-motion:reduce)').matches||!matchMedia('(hover:hover)').matches)return;
@@ -223,7 +224,7 @@ function openCheckout(){
       const ctx={name:name.value,fulfillment,address:addr.value,pay:payKey==='entrega'?'Vou pagar na entrega ('+({dinheiro:'dinheiro',cartao:'cartão',pix:'Pix'}[subKey])+')':''};
       if(d.pixCode){showPix(d,ctx);return}
       done(d,ctx);
-    }catch(e){err.textContent=e.message;send.disabled=false;send.textContent=sendLabel()}
+    }catch(e){err.textContent=e.message;send.disabled=false;send.textContent=sendLabel();try{err.scrollIntoView({block:'center'})}catch{}}
   });
   box.append(h('h2',{id:'m-title',style:'margin-top:0'},'Seu pedido'),
     h('div',{class:'sum'},[...cart].map(([id,q])=>h('div',{},h('span',{},q+'× '+byId(id).name),h('b',{},money(byId(id).price_cents*q)))),h('div',{style:'font-size:20px;margin-top:6px'},h('b',{},'Total'),h('b',{},money(total())))),
