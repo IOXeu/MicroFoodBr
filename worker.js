@@ -186,7 +186,7 @@ async function merchantSession(request, env) {
   return json({ ok: true, merchant: { id: merchant.id, businessName: merchant.business_name, email: session.email, trialEndsAt: merchant.trial_ends_at } })
 }
 
-const STORE_CATEGORIES = ['Hot dog', 'Pizza', 'Açaí', 'Marmita', 'Doceria', 'Lanches', 'Sorveteria', 'Restaurante', 'Salgados', 'Outro']
+const STORE_CATEGORIES = ['Hot dog', 'Pizza', 'Açaí', 'Marmita', 'Doceria', 'Lanches', 'Espetaria / Churrasco', 'Bar', 'Pastelaria', 'Sorveteria', 'Restaurante', 'Salgados', 'Outro']
 // Loja = 1 estrutura (como o cardápio é organizado) + 1 estilo (cores e tipografia): 6 x 8 = 48 combinações.
 // No banco D1 a estrutura é o número 1 a 6 (coluna theme INTEGER) e o estilo é o número 1 a 8 (coluna skin, criada sozinha).
 const STORE_LAYOUTS = ['lista', 'grade', 'receita', 'faixa', 'vitrine', 'compacto']
@@ -225,6 +225,7 @@ async function merchantStoreGet(request, env) {
       category: row.category || '',
       layout: layoutToName(row.theme),
       skin: skinToName(row.skin),
+      coverUrl: await readCoverUrl(env, session.mid),
       deliveryTime: row.delivery_time || '',
       openingDays: row.opening_days || '',
       openingHours: row.opening_hours || '',
@@ -282,11 +283,27 @@ async function merchantStoreSave(request, env) {
           phone = ?, cep = ?, updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
     `).bind(businessName, category || null, layoutToNumber(layout), ...(skinOk ? [skinToNumber(skin)] : []), deliveryTime || null, openingDays || null, openingHours || null, phone, cep, session.mid).run()
+    if (typeof body?.coverUrl === 'string') {
+      try { await env.DB.prepare('UPDATE merchants SET cover_url = ? WHERE id = ?').bind(validCoverUrl(body.coverUrl) || null, session.mid).run() } catch (err) { console.error('Falha ao salvar a capa da loja:', err) }
+    }
     return json({ ok: true })
   } catch (err) {
     console.error('Falha ao salvar dados da loja:', err)
     return error('Não foi possível salvar. Tente de novo em instantes', 500)
   }
+}
+
+// Capa da loja: só aceita as fotos de capa que já estão no projeto (/img/capas/nome.webp)
+function validCoverUrl(value) {
+  const v = String(value ?? '').trim()
+  return /^\/img\/capas\/[a-z0-9-]{3,40}\.webp$/.test(v) && !v.includes('-mini') ? v : ''
+}
+
+async function readCoverUrl(env, merchantId) {
+  try {
+    const r = await env.DB.prepare('SELECT cover_url FROM merchants WHERE id = ?').bind(merchantId).first()
+    return validCoverUrl(r?.cover_url)
+  } catch { return '' }
 }
 
 function parsePriceToCents(value) {
@@ -313,8 +330,8 @@ async function requireMerchant(request, env) {
 }
 
 // ===== Fotos dos produtos (guardadas no D1 como BLOB; a foto já chega reduzida pelo painel) =====
-const MAX_PHOTOS = 20          // fotos ativas por loja
-const MAX_PHOTO_SWAPS = 6      // trocas (ou remoções) por mês por loja
+const MAX_PHOTOS = 32          // fotos ativas por loja
+const MAX_PHOTO_SWAPS = 12      // trocas (ou remoções) por mês por loja
 const MAX_PHOTO_BYTES = 200_000
 let photoSchemaReady = false
 
@@ -637,6 +654,7 @@ async function publicStore(url, env) {
       name: m.business_name, category: m.category || '', layout: layoutToName(m.theme), skin: skinToName(m.skin), deliveryTime: m.delivery_time || '',
       openingDays: m.opening_days || '', openingHours: m.opening_hours || '', whatsapp: m.phone || '', city: m.city, state: m.state,
       onlinePayment, pixDirect,
+      coverUrl: await readCoverUrl(env, m.id),
     },
     items: results,
   })

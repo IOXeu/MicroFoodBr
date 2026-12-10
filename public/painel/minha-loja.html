@@ -62,12 +62,19 @@ button{font:inherit;cursor:pointer}
         <label>Dias de atendimento<input id="openingDays" name="openingDays" type="text" maxlength="80" placeholder="Ex.: terça a domingo"></label>
         <label>Horário de atendimento<input id="openingHours" name="openingHours" type="text" maxlength="80" placeholder="Ex.: 18h às 23h"></label>
       </div>
+      <div id="sec-cover" hidden>
+        <h2 style="margin-top:10px">Capa da sua loja</h2>
+        <p class="hint">Escolha a foto que aparece no topo da sua loja. O estilo (cores, letras e jeito dos cartões) já vem pronto para o seu tipo de comida.</p>
+        <div id="covers" class="themes" role="radiogroup" aria-label="Capa da loja"></div>
+      </div>
+      <div id="sec-struct">
       <h2 style="margin-top:10px">1. Estrutura da sua loja</h2>
       <p class="hint">Como o cardápio é organizado. Você pode trocar depois, sem perder nada.</p>
       <div id="layouts" class="themes" role="radiogroup" aria-label="Estrutura da loja"></div>
       <h2 style="margin-top:18px">2. Estilo da sua loja</h2>
       <p class="hint">Cores e letras. Combina com qualquer estrutura: são 6 × 8 = 48 jeitos de ter uma loja só sua.</p>
       <div id="skins" class="themes" role="radiogroup" aria-label="Estilo da loja"></div>
+      </div>
       
       <button id="save" class="btn" type="submit" style="margin-top:14px">Salvar minha loja</button>
       <div id="msg" class="msg" role="status" aria-live="polite"></div>
@@ -120,6 +127,28 @@ function swatch(c){
   const card=document.createElement('i');card.style.background=c[1];const pill=document.createElement('i');pill.style.background=c[2];const line=document.createElement('i');line.style.background=c[3];
   card.className='a';pill.className='b';line.className='c';d.append(card,pill,line);return d;
 }
+const CAT_NICHOS={'Pizza':['pizza'],'Hot dog':['hotdog'],'Lanches':['lanches'],'Espetaria / Churrasco':['espetaria'],'Bar':['bar'],'Salgados':['salgados'],'Doceria':['doceria'],'Pastelaria':['pastelaria'],'Sorveteria':['sorveteria','acai'],'Açaí':['acai','sorveteria'],'Restaurante':['restaurante','marmita'],'Marmita':['marmita','restaurante']};
+let CAPAS=[],coverNow='';
+function buildCovers(){
+  const nichos=CAT_NICHOS[$('category').value];
+  const themed=!!nichos;
+  $('sec-struct').hidden=themed;$('sec-cover').hidden=!themed;
+  const box=$('covers');box.textContent='';
+  if(!themed)return;
+  const list=CAPAS.filter(c=>nichos.includes(c.nicho));
+  const valid=list.some(c=>c.arquivo===coverNow);
+  list.forEach((c,n)=>{
+    const label=document.createElement('label');label.className='theme';
+    const input=document.createElement('input');input.type='radio';input.name='coverUrl';input.value=c.arquivo;
+    input.checked=valid?c.arquivo===coverNow:n===0;
+    input.addEventListener('change',()=>{coverNow=c.arquivo});
+    const img=document.createElement('img');img.src=c.mini;img.alt=c.descricao||'Capa '+(n+1);img.loading='lazy';
+    const b=document.createElement('b');b.textContent='Capa '+(n+1);
+    const sm=document.createElement('small');sm.textContent=c.descricao||'';
+    label.append(input,img,b,sm);box.appendChild(label);
+  });
+}
+$('category').addEventListener('change',buildCovers);
 function buildPickers(layouts,skins,selLayout,selSkin){
   const L=$('layouts');L.textContent='';
   layouts.forEach(id=>{const i=LAYOUT_INFO[id]||{title:id,hint:'',r:[]};L.appendChild(pickCard('layout',id,i.title,i.hint,id===selLayout?id:'',sketch(i.r)))});
@@ -143,6 +172,9 @@ fetch('/api/merchant/store').then(async r=>{
   $('openingDays').value=store.openingDays;
   $('openingHours').value=store.openingHours;
   buildPickers(options.layouts,options.skins,store.layout,store.skin);
+  coverNow=store.coverUrl||'';
+  try{const cr=await fetch('/img/capas/capas.json');CAPAS=cr.ok?await cr.json():[]}catch{CAPAS=[]}
+  buildCovers();
   $('loading').hidden=true;$('content').hidden=false;
 }).catch(()=>{$('loading').textContent='Não foi possível carregar. Tente de novo em instantes.'});
 
