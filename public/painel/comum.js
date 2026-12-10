@@ -30,3 +30,25 @@ function maskCep(v) { const d = v.replace(/\D/g, '').slice(0, 8); return d.lengt
 function brTime(s) { const d = new Date(String(s).replace(' ', 'T') + 'Z'); return isNaN(d) ? '' : d.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); }
 async function sair() { try { await fetch('/api/merchant/logout', { method: 'POST' }); } catch {} location.replace('/entrar/'); }
 document.addEventListener('DOMContentLoaded', () => { const b = $('logout'); if (b) b.addEventListener('click', sair); });
+
+// ===== Impressão de cupom (térmica) e aviso sonoro. As escolhas ficam guardadas só neste aparelho. =====
+function mfGet(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch { return d; } }
+function mfSet(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } }
+// Abre o cupom escondido e manda imprimir. idOrTest = número do pedido ou 'test'.
+function printCupom(idOrTest) {
+  const f = document.createElement('iframe');
+  f.setAttribute('aria-hidden', 'true');
+  f.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none';
+  f.src = '/painel/cupom.html?print=1&' + (idOrTest === 'test' ? 'test=1' : 'id=' + encodeURIComponent(idOrTest));
+  document.body.append(f);
+  setTimeout(() => f.remove(), 120000);
+}
+function beep() {
+  try {
+    const C = window.AudioContext || window.webkitAudioContext; const a = new C();
+    const o = a.createOscillator(), g = a.createGain(); o.connect(g); g.connect(a.destination);
+    o.frequency.value = 880; g.gain.value = 0.18; o.start();
+    setTimeout(() => { o.frequency.value = 1175; }, 180);
+    setTimeout(() => { o.stop(); a.close(); }, 420);
+  } catch {}
+}

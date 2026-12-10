@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Impressora — MicroFoodBR</title>
+<link rel="stylesheet" href="/painel/estilo.css">
+<style>
+.opt{margin-top:18px}.opt>b{display:block;margin-bottom:6px}
+dl.gl{margin:8px 0 0}dl.gl dt{font-weight:800;margin-top:14px}dl.gl dd{margin:2px 0 0;color:var(--muted)}
+ol.st,ul.st{margin:8px 0 0;padding-left:22px}ol.st li,ul.st li{margin:6px 0}
+code{background:#f1eee3;padding:2px 6px;border-radius:6px;font-size:15px;word-break:break-all}
+.warn{background:var(--yellow);border-radius:12px;padding:12px 14px;margin-top:12px;font-size:16px}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="top"><a class="brand" href="/painel/"><span>M</span>microfoodbr</a><div class="top-actions"><a class="ghost" href="/painel/pedidos/">← Pedidos</a><button id="logout" class="ghost" type="button">Sair</button></div></header>
+
+  <div class="card" style="margin-top:0">
+    <h1>Impressora de pedidos</h1>
+    <p>Quando chega um pedido novo, o cupom sai sozinho na sua impressora térmica. Estas escolhas valem <b>só para este aparelho</b> (o computador ou o celular onde está a impressora).</p>
+
+    <div class="opt"><b>Impressão automática</b>
+      <div class="tabs" role="group" aria-label="Impressão automática"><button id="auto-on" class="tab" type="button">Ligada</button><button id="auto-off" class="tab" type="button">Desligada</button></div>
+    </div>
+    <div class="opt"><b>Tamanho do papel da sua impressora</b>
+      <div class="tabs" role="group" aria-label="Tamanho do papel"><button id="p58" class="tab" type="button">58 mm (estreito)</button><button id="p80" class="tab" type="button">80 mm (largo)</button></div>
+      <p class="hint" style="margin-top:6px">Está escrito na etiqueta da impressora ou na caixa. Na dúvida, o mais comum em lanchonete e restaurante é 80 mm.</p>
+    </div>
+    <div class="opt"><b>Som quando chegar pedido novo</b>
+      <div class="tabs" role="group" aria-label="Som"><button id="snd-on" class="tab" type="button">Ligado</button><button id="snd-off" class="tab" type="button">Desligado</button></div>
+      <p class="hint" style="margin-top:6px">Para o som funcionar, depois de abrir a tela de Pedidos toque uma vez em qualquer lugar dela.</p>
+    </div>
+    <div class="opt actions">
+      <button id="test" class="btn orange" type="button">Imprimir cupom de teste</button>
+      <a class="btn" href="/painel/cupom.html?test=1">Ver o cupom na tela</a>
+    </div>
+    <div id="msg" class="msg" role="status" aria-live="polite"></div>
+    <div class="warn">Para a impressão sair <b>sem abrir janela nenhuma</b>, siga o passo a passo "Impressão sem janela" mais abaixo. Sem isso, o navegador abre a janela de impressão a cada pedido e você toca em <b>Imprimir</b>.</div>
+  </div>
+
+  <div class="card">
+    <h2>Ligar a impressora, passo a passo</h2>
+    <ol class="st">
+      <li>Coloque a bobina de papel na impressora e ligue.</li>
+      <li>Conecte a impressora: por <b>cabo USB</b>, por <b>Wi-Fi</b> ou por <b>Bluetooth</b>, conforme o seu modelo.</li>
+      <li>No <b>computador</b>, instale o programa da impressora (driver) que vem na caixa ou no site do fabricante. No <b>celular</b>, use o aplicativo do fabricante da impressora para parear por Bluetooth.</li>
+      <li>No computador, deixe a térmica como <b>impressora padrão</b>: no Windows, abra o menu Iniciar, escreva <b>Impressoras e scanners</b>, toque na sua térmica, depois em <b>Gerenciar</b> e em <b>Definir como padrão</b>.</li>
+      <li>Escolha aqui em cima o tamanho do papel (58 ou 80 mm) e toque em <b>Imprimir cupom de teste</b>.</li>
+      <li>Se o cupom saiu certo, ligue a <b>Impressão automática</b>.</li>
+    </ol>
+    <p class="hint" style="margin-top:10px">A instalação da impressora é feita por você, uma vez só, com o programa do fabricante. O microfoodbr só manda o cupom para a impressora que o aparelho já usa.</p>
+  </div>
+
+  <div class="card">
+    <h2>Impressão sem janela (computador com Windows e Google Chrome)</h2>
+    <p>Este passo faz o cupom sair direto, sem perguntar nada. Faça uma vez só:</p>
+    <ol class="st">
+      <li>Feche o Google Chrome.</li>
+      <li>Na área de trabalho, clique com o <b>botão direito</b> no ícone do <b>Google Chrome</b> e escolha <b>Propriedades</b>. Se não tiver o ícone na área de trabalho, abra o menu Iniciar, ache o Google Chrome, clique com o botão direito nele, escolha <b>Mais</b> e depois <b>Abrir local do arquivo</b>, e faça o clique direito no Chrome que aparecer.</li>
+      <li>Na aba <b>Atalho</b>, no campo <b>Destino</b>, clique no final do texto, dê um <b>espaço</b> e escreva: <code>--kiosk-printing</code></li>
+      <li>Toque em <b>Aplicar</b> e depois em <b>OK</b>.</li>
+      <li>Abra o Chrome <b>sempre por esse ícone</b> para usar o painel de pedidos.</li>
+    </ol>
+    <div class="warn">Com esse ícone, tudo que for impresso no Chrome sai direto na impressora padrão, sem perguntar. Use esse ícone só para o painel da loja.</div>
+    <p class="hint" style="margin-top:10px">No celular, o navegador sempre mostra a janela de impressão: escolha a impressora e toque em Imprimir.</p>
+  </div>
+
+  <div class="card">
+    <h2>Glossário: o que é cada coisa</h2>
+    <dl class="gl">
+      <dt>Impressora térmica</dt><dd>É a impressora de cupom, igual à dos mercados. Ela imprime com calor, então <b>não usa tinta nem toner</b>. Só precisa de papel próprio.</dd>
+      <dt>Papel térmico (bobina)</dt><dd>É o rolo de papel que vai dentro da impressora. Papel comum não imprime. Compre sempre "bobina térmica" no mesmo tamanho da sua impressora.</dd>
+      <dt>58 mm e 80 mm</dt><dd>É a largura do papel. 58 mm é mais estreito e mais barato. 80 mm é mais largo e o mais usado em lanchonete e restaurante.</dd>
+      <dt>USB (cabo)</dt><dd>A impressora é ligada por cabo ao computador. É a forma mais simples e mais estável.</dd>
+      <dt>Wi-Fi ou rede</dt><dd>A impressora fica ligada no mesmo Wi-Fi do computador. Boa para deixar a impressora na cozinha, longe do computador.</dd>
+      <dt>Bluetooth</dt><dd>Liga a impressora ao celular sem cabo. É prático, mas precisa parear antes de usar.</dd>
+      <dt>Parear</dt><dd>É "apresentar" a impressora ao celular, uma vez só. Você liga o Bluetooth, procura o nome da impressora na lista e toca nele. Depois disso, ela conecta sozinha.</dd>
+      <dt>Driver (programa da impressora)</dt><dd>É o programa que ensina o computador a falar com a impressora. Vem na caixa ou no site do fabricante. Instale uma vez e pronto.</dd>
+      <dt>Impressora padrão</dt><dd>É a impressora que o computador usa sem perguntar. Para o pedido sair sozinho, a térmica precisa ser a padrão.</dd>
+      <dt>Impressão automática</dt><dd>O pedido novo chega e o cupom já sai, sem você apertar nada. Para funcionar, a impressora precisa estar <b>ligada, com papel e conectada</b>, e a tela de Pedidos precisa estar aberta neste aparelho.</dd>
+      <dt>Cupom de teste</dt><dd>Um cupom de exemplo para conferir se a impressora está funcionando. Faça antes de abrir a loja.</dd>
+    </dl>
+  </div>
+
+  <div class="card">
+    <h2>O cupom não saiu. E agora?</h2>
+    <ul class="st">
+      <li>A impressora está <b>ligada</b> e com <b>papel</b>?</li>
+      <li>O papel está do lado certo? Na bobina térmica, o lado liso e brilhante é o que imprime.</li>
+      <li>O cabo, o Wi-Fi ou o Bluetooth estão conectados?</li>
+      <li>A térmica é a <b>impressora padrão</b> do computador?</li>
+      <li>A tela de <b>Pedidos</b> está aberta neste aparelho? A impressão automática só funciona com ela aberta.</li>
+      <li>O cupom saiu cortado ou muito pequeno? Confira se o tamanho do papel aqui (58 ou 80 mm) é o mesmo da sua impressora.</li>
+    </ul>
+  </div>
+</div>
+<script src="/painel/comum.js"></script>
+<script>
+const pair=(on,off,get,set)=>{
+  const draw=()=>{const v=get();$(on).setAttribute('aria-pressed',String(v));$(off).setAttribute('aria-pressed',String(!v))};
+  $(on).addEventListener('click',()=>{set(true);draw()});$(off).addEventListener('click',()=>{set(false);draw()});draw();
+};
+let warned=false;
+const save=(k,v)=>{if(!mfSet(k,v)&&!warned){warned=true;say($('msg'),'Este navegador não deixou guardar as escolhas. Saia do modo anônimo e tente de novo.',true)}};
+pair('auto-on','auto-off',()=>mfGet('mf_autoprint','0')==='1',v=>save('mf_autoprint',v?'1':'0'));
+pair('snd-on','snd-off',()=>mfGet('mf_sound','1')==='1',v=>save('mf_sound',v?'1':'0'));
+pair('p80','p58',()=>mfGet('mf_paper','80')!=='58',v=>save('mf_paper',v?'80':'58'));
+$('test').addEventListener('click',()=>{say($('msg'),'Enviando o cupom de teste para a impressora…');printCupom('test')});
+</script>
+</body>
+</html>

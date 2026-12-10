@@ -14,6 +14,7 @@
     <h1>Pedidos</h1>
     <div class="tabs" role="group" aria-label="Filtro"><button id="v-open" class="tab" aria-pressed="true" type="button">Em aberto</button><button id="v-all" class="tab" aria-pressed="false" type="button">Todos</button><button id="refresh" class="ghost" type="button">Atualizar</button></div>
     <div id="msg" class="msg" role="status" aria-live="polite"></div>
+    <div class="meta" style="margin-top:8px"><a href="/painel/impressora.html">🖨️ Impressão automática: <b id="ap-state"></b> · configurar a impressora</a></div>
   </div>
   <div id="orders"></div>
 </div>
@@ -28,6 +29,7 @@ function card(o){
   const phoneDigits=String(o.customer_phone||'').replace(/\D/g,'');
   const acts=[];
   if(NEXT[o.status])acts.push(h('button',{class:'btn',type:'button',onclick:()=>change(o.id,{status:NEXT[o.status][0]})},NEXT[o.status][1]));
+  acts.push(h('button',{class:'ghost small',type:'button',onclick:()=>printCupom(o.id)},'🖨️ Imprimir cupom'));
   const guess={pix:'pix',entrega_pix:'pix',entrega_cartao:'cartao',entrega_dinheiro:'dinheiro'}[o.pay_choice];
   if(!o.paid&&o.status!=='cancelled'){
     if(guess)acts.push(h('button',{class:'btn small',type:'button',onclick:()=>change(o.id,{paid:true,paymentMethod:guess})},'Recebi: '+PAY_LABEL[guess]));
@@ -46,9 +48,24 @@ function card(o){
     h('div',{style:'font-size:22px;font-weight:850;margin-bottom:10px'},'Total '+money(o.total_cents)),
     h('div',{class:'actions'},acts));
 }
+// Pedido novo = ainda não visto neste aparelho. Na primeira vez que a tela abre, nada é considerado novo (não imprime pedidos antigos).
+const SEEN='mf_seen_orders';
+function handleNew(orders){
+  let seen=null;
+  try{const raw=localStorage.getItem(SEEN);seen=raw===null?null:new Set(JSON.parse(raw))}catch{}
+  const ids=orders.map(o=>o.id);
+  if(seen===null){mfSet(SEEN,JSON.stringify(ids.slice(0,300)));return}
+  const fresh=orders.filter(o=>!seen.has(o.id)&&!['delivered','cancelled'].includes(o.status)).sort((a,b)=>a.id-b.id);
+  if(!fresh.length)return;
+  ids.forEach(i=>seen.add(i));mfSet(SEEN,JSON.stringify([...seen].slice(-300)));
+  if(mfGet('mf_sound','1')==='1')beep();
+  if(mfGet('mf_autoprint','0')==='1')fresh.forEach((o,n)=>setTimeout(()=>printCupom(o.id),n*4000));
+}
+function showPrintState(){$('ap-state').textContent=mfGet('mf_autoprint','0')==='1'?'ligada':'desligada'}
 async function load(){
   try{
     const d=await api('/api/merchant/orders?view='+view);const box=$('orders');box.textContent='';
+    showPrintState();handleNew(d.orders);
     if(view==='open'){const n=d.orders.length;document.title=(n?'('+n+') ':'')+'Pedidos — MicroFoodBR';
       if(lastOpen!==null&&n>lastOpen)say($('msg'),'Chegou pedido novo! ✔');else if(lastOpen!==null&&n<=lastOpen&&$('msg').textContent.startsWith('Chegou'))say($('msg'),'');lastOpen=n}
     pending=d.orders.filter(o=>!o.paid&&o.status!=='cancelled').map(o=>o.id);
@@ -61,7 +78,7 @@ async function load(){
 }
 [['open','v-open'],['all','v-all']].forEach(([v,id])=>$(id).addEventListener('click',()=>{view=v;lastOpen=null;say($('msg'),'');['v-open','v-all'].forEach(x=>$(x).setAttribute('aria-pressed',String(x===id)));load()}));
 $('refresh').addEventListener('click',load);
-load();setInterval(()=>{if(!document.hidden)load()},30000);
+load();setInterval(()=>{if(!document.hidden||mfGet('mf_autoprint','0')==='1')load()},10000);
 </script>
 </body>
 </html>

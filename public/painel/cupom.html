@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Cupom do pedido</title>
+<style>
+@page{margin:0}
+*{box-sizing:border-box}
+body{margin:0;background:#e9e9e9;color:#000;font:13px/1.35 "Courier New",ui-monospace,monospace;font-weight:700}
+.paper{background:#fff;margin:14px auto;padding:3mm 2mm 6mm;box-shadow:0 0 8px #0003}
+.p58{width:48mm}.p80{width:72mm}
+.c{text-align:center}
+.loja{font-size:18px;font-weight:900;line-height:1.15;text-align:center;word-break:break-word}
+.num{font-size:30px;font-weight:900;text-align:center;line-height:1.1;margin:4px 0}
+.when{text-align:center;font-size:12px}
+.sep{border-top:2px dashed #000;margin:7px 0}
+.tipo{border:3px solid #000;text-align:center;font-weight:900;font-size:22px;padding:3px 4px;margin:6px 0;letter-spacing:.04em}
+.line{word-break:break-word;margin:1px 0}
+.it{display:flex;justify-content:space-between;gap:6px;margin:3px 0;align-items:flex-start}
+.it .n{flex:1;word-break:break-word}.it .v{white-space:nowrap}
+.obs{border:2px solid #000;padding:3px 4px;margin:6px 0;word-break:break-word}
+.pag{border:3px solid #000;text-align:center;font-weight:900;font-size:16px;padding:4px;margin:6px 0;word-break:break-word}
+.tot{display:flex;justify-content:space-between;align-items:baseline;font-size:15px;font-weight:900;margin-top:4px}
+.tot b{font-size:26px}
+.foot{text-align:center;font-size:12px;margin-top:8px}
+.bar{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:14px auto;font-family:system-ui,sans-serif}
+.bar button,.bar a{font:inherit;font-weight:700;padding:12px 18px;border-radius:12px;border:1px solid #bbb;background:#fff;color:#000;text-decoration:none;cursor:pointer}
+.bar .go{background:#2c624d;border-color:#2c624d;color:#fff}
+.err{text-align:center;color:#b3261e;font-family:system-ui,sans-serif;padding:30px}
+@media print{body{background:#fff}.paper{margin:0;box-shadow:none}.bar{display:none!important}}
+</style>
+</head>
+<body>
+<div id="bar" class="bar"><button id="print" class="go" type="button">Imprimir este cupom</button><a href="/painel/pedidos/">← Pedidos</a></div>
+<div id="paper" class="paper p80"><p class="err" id="loading" style="color:#000">Carregando…</p></div>
+<script src="/painel/comum.js"></script>
+<script>
+const q=new URLSearchParams(location.search);
+const wantPrint=q.has('print'),isTest=q.has('test'),oid=Number(q.get('id'));
+let paper='80';try{paper=localStorage.getItem('mf_paper')==='58'?'58':'80'}catch{}
+$('paper').className='paper p'+paper;
+if(window.self!==window.top)$('bar').hidden=true;
+
+const SAMPLE={id:123,created_at:new Date().toISOString().slice(0,19).replace('T',' '),customer_name:'Maria (teste)',customer_phone:'17999991234',delivery_address:'Rua das Flores, 100 - Centro',notes:'Sem cebola, troco para 50',total_cents:6200,status:'pending',source:'site',paid:0,pay_choice:'entrega_dinheiro',table_number:null,
+  items:[{name:'Pizza grande calabresa',quantity:1,subtotalCents:4500},{name:'Refrigerante 2L',quantity:2,subtotalCents:1700}]};
+
+function tipoDe(o){
+  if(o.table_number)return 'MESA '+o.table_number;
+  if(o.delivery_address)return 'ENTREGA';
+  if(/retirada/i.test(o.notes||''))return 'RETIRADA';
+  return ({balcao:'BALCÃO',whatsapp:'WHATSAPP'})[o.source]||'PEDIDO';
+}
+function pagamentoDe(o){
+  const m={dinheiro:'DINHEIRO',pix:'PIX',cartao:'CARTÃO'}[o.payment_method]||'';
+  if(o.paid)return 'PAGO'+(m?' ('+m+')':'');
+  switch(o.pay_choice){
+    case 'pix':return 'PIX DIRETO\nCONFERIR NO BANCO';
+    case 'entrega_dinheiro':return 'COBRAR NA ENTREGA\nDINHEIRO';
+    case 'entrega_cartao':return 'COBRAR NA ENTREGA\nCARTÃO';
+    case 'entrega_pix':return 'COBRAR NA ENTREGA\nPIX';
+    case 'mesa_balcao':return 'COBRAR NO BALCÃO';
+    default:return 'A RECEBER';
+  }
+}
+function render(o,storeName){
+  const box=$('paper');box.textContent='';
+  const digits=String(o.customer_phone||'').replace(/\D/g,'');
+  const nameIsMesa=o.table_number&&/^Mesa \d+$/.test(o.customer_name||'');
+  const obs=String(o.notes||'').split(' — ').filter(x=>!/^Retirada na loja$/i.test(x)).join(' — ');
+  box.append(...[
+    isTest?h('div',{class:'c'},'*** CUPOM DE TESTE ***'):null,
+    h('div',{class:'loja'},storeName||'Minha loja'),
+    h('div',{class:'num'},'PEDIDO #'+o.id),
+    h('div',{class:'when'},brTime(o.created_at)),
+    h('div',{class:'tipo'},tipoDe(o)),
+    (!nameIsMesa&&o.customer_name)?h('div',{class:'line'},'Cliente: '+o.customer_name):null,
+    digits.length>=10?h('div',{class:'line'},'Fone: '+maskPhone(digits)):null,
+    o.delivery_address?h('div',{class:'line'},'Endereço: '+o.delivery_address):null,
+    h('div',{class:'sep'}),
+    (o.items||[]).map(i=>h('div',{class:'it'},h('span',{class:'n'},i.quantity+'x '+i.name),h('span',{class:'v'},money(i.subtotalCents)))),
+    h('div',{class:'sep'}),
+    obs?h('div',{class:'obs'},'OBS: '+obs):null,
+    h('div',{class:'pag'},pagamentoDe(o).split('\n').map((t,n)=>h('div',{},t))),
+    h('div',{class:'tot'},h('span',{},'TOTAL'),h('b',{},money(o.total_cents))),
+    h('div',{class:'foot'},'Obrigado! · microfoodbr')
+  ].flat().filter(Boolean));
+}
+function fail(msg){$('paper').textContent='';$('paper').append(h('p',{class:'err'},msg))}
+$('print').addEventListener('click',()=>window.print());
+(async()=>{
+  try{
+    if(isTest){render(SAMPLE,'Minha Loja (teste)')}
+    else{
+      if(!Number.isInteger(oid)||oid<1){fail('Pedido inválido.');return}
+      const [st,od]=await Promise.all([api('/api/merchant/store'),api('/api/merchant/orders?view=all')]);
+      const o=od.orders.find(x=>x.id===oid);
+      if(!o){fail('Não encontrei este pedido entre os mais recentes.');return}
+      render(o,st.store.businessName);
+    }
+    if(wantPrint)setTimeout(()=>{try{window.print()}catch{}},350);
+  }catch(e){fail(e.message||'Não foi possível carregar o cupom.')}
+})();
+</script>
+</body>
+</html>
