@@ -20,7 +20,7 @@
 <script src="/painel/comum.js"></script>
 <script>
 let view='open',lastOpen=null,armed=null,pending=[];
-const CHOICE={mp:'Pix ou cartão (Mercado Pago)',pix:'Pix direto',entrega_dinheiro:'Pagar na entrega: dinheiro',entrega_cartao:'Pagar na entrega: cartão',entrega_pix:'Pagar na entrega: Pix'};
+const CHOICE={mp:'Pix ou cartão (Mercado Pago)',pix:'Pix direto',entrega_dinheiro:'Pagar na entrega: dinheiro',entrega_cartao:'Pagar na entrega: cartão',entrega_pix:'Pagar na entrega: Pix',mesa_balcao:'Pagar no balcão'};
 const NEXT={pending:['confirmed','Confirmar pedido'],confirmed:['preparing','Começar a preparar'],preparing:['ready','Pedido pronto'],ready:['delivered','Marcar como entregue']};
 async function change(id,body){try{await api('/api/merchant/orders/update',{id,...body});await load()}catch(e){say($('msg'),e.message,true)}}
 function card(o){
@@ -37,6 +37,7 @@ function card(o){
   return h('div',{class:'card order'+(o.status==='pending'?' new':'')},
     h('div',{class:'row',style:'border:0;padding:0'},h('div',{},h('b',{style:'font-size:20px'},'Pedido #'+o.id),' ',h('span',{class:'meta'},brTime(o.created_at)+' · '+(SOURCE_LABEL[o.source]||o.source))),
       h('div',{},h('span',{class:'pill'+(o.status==='cancelled'?' bad':o.status==='pending'?' warn':'')},STATUS_LABEL[o.status]||o.status),' ',o.status==='cancelled'?null:h('span',{class:'pill'+(o.paid?'':' warn')},o.paid?('Pago'+(o.payment_method?' · '+PAY_LABEL[o.payment_method]:'')):'A receber'))),
+    o.table_number?h('div',{style:'font-size:26px;font-weight:900;margin:6px 0'},'🍽️ MESA '+o.table_number):null,
     h('div',{},h('b',{},o.customer_name),phoneDigits.length>=10?[' · ',h('a',{href:'https://wa.me/55'+phoneDigits,target:'_blank',rel:'noopener noreferrer'},'WhatsApp '+maskPhone(phoneDigits))]:null),
     o.pay_choice&&CHOICE[o.pay_choice]?h('div',{style:'font-weight:800;margin:6px 0'},o.paid?('✔ '+CHOICE[o.pay_choice]+' · pago'):o.pay_choice==='pix'?('⏳ Pix direto: aguardando você conferir no banco'):('💰 '+CHOICE[o.pay_choice]+' · a receber')):null,
     o.delivery_address?h('div',{class:'meta'},'Entrega: '+o.delivery_address):null,

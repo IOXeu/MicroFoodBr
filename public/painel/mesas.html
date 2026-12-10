@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Mesas e QR — MicroFoodBR</title>
+<link rel="stylesheet" href="/painel/estilo.css">
+<style>
+.steps{margin:8px 0 0;padding-left:22px;color:var(--muted)}.steps li{margin:4px 0}
+.numrow{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}.numrow label{margin:0;flex:1 1 180px}
+.numrow input{display:block;width:100%;margin-top:6px;padding:15px 14px;min-height:56px;border:1px solid var(--line);border-radius:12px;font:inherit;font-size:22px;font-weight:800}
+.sheet{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-top:16px}
+.qr-card{background:#fff;border:2px dashed #b9b5a6;border-radius:16px;padding:16px;text-align:center;break-inside:avoid;page-break-inside:avoid}
+.qr-card .loja{font-weight:800;font-size:16px;line-height:1.2;margin-bottom:2px}
+.qr-card .mesa{font-family:Georgia,serif;font-size:34px;font-weight:900;letter-spacing:-.02em;line-height:1.1;margin:2px 0 8px}
+.qr-card svg{width:100%;max-width:210px;height:auto;display:block;margin:0 auto}
+.qr-card .como{font-size:14px;color:#444;margin-top:8px;line-height:1.35}
+.qr-card .teste{font-size:13px;margin-top:6px}
+@page{size:A4;margin:10mm}
+@media print{
+  body{background:#fff}.no-print{display:none!important}.shell{width:auto;padding:0}
+  .sheet{display:grid;grid-template-columns:1fr 1fr;gap:8mm;margin:0}
+  .qr-card{border:1.5px dashed #777;border-radius:6mm;padding:6mm}
+  .qr-card svg{max-width:58mm}.qr-card .teste{display:none}
+}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="top no-print"><a class="brand" href="/painel/"><span>M</span>microfoodbr</a><div class="top-actions"><a class="ghost" href="/painel/">← Painel</a><button id="logout" class="ghost" type="button">Sair</button></div></header>
+  <div class="card no-print" style="margin-top:0">
+    <h1>Mesas e QR code</h1>
+    <p>O cliente aponta a câmera do celular para o QR code da mesa, vê o cardápio e faz o pedido. O pedido chega para você já com o número da mesa.</p>
+    <ol class="steps">
+      <li>Digite quantas mesas a sua loja tem e toque em <b>Salvar</b>.</li>
+      <li>Toque em <b>Imprimir os QR codes</b>. Eles saem todos juntos, em folhas A4.</li>
+      <li>Recorte e cole um em cada mesa.</li>
+    </ol>
+  </div>
+  <div class="card no-print">
+    <div class="numrow">
+      <label for="count">Quantas mesas a sua loja tem?<input id="count" type="text" inputmode="numeric" maxlength="2" placeholder="Ex.: 8" autocomplete="off"></label>
+      <button id="save" class="btn" type="button">Salvar</button>
+    </div>
+    <p class="hint" id="max-hint" style="margin-top:8px"></p>
+    <div id="msg" class="msg" role="status" aria-live="polite"></div>
+  </div>
+  <div id="qr-area" hidden>
+    <div class="card no-print">
+      <button id="print" class="btn block orange" type="button">Imprimir os QR codes</button>
+      <p class="hint" style="margin-top:10px">Se você mudar o endereço (link) da sua loja, imprima os QR codes de novo, porque os antigos deixam de funcionar.</p>
+    </div>
+    <div id="sheet" class="sheet"></div>
+  </div>
+</div>
+<script src="/painel/comum.js"></script>
+<script src="/painel/qrcode.js"></script>
+<script>
+let slug='',storeName='',tableCount=0,MAX=60;
+const NS='http://www.w3.org/2000/svg';
+// Desenha o QR code como imagem vetorial (nítida na impressão), sem usar innerHTML
+function qrSvg(text){
+  const q=qrcode(0,'M');q.addData(text);q.make();
+  const n=q.getModuleCount(),m=4;let d='';
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))d+='M'+(c+m)+' '+(r+m)+'h1v1h-1z';
+  const svg=document.createElementNS(NS,'svg');
+  svg.setAttribute('viewBox','0 0 '+(n+2*m)+' '+(n+2*m));svg.setAttribute('role','img');svg.setAttribute('aria-label','QR code');
+  const bg=document.createElementNS(NS,'rect');bg.setAttribute('width',n+2*m);bg.setAttribute('height',n+2*m);bg.setAttribute('fill','#fff');svg.append(bg);
+  const p=document.createElementNS(NS,'path');p.setAttribute('d',d);p.setAttribute('fill','#000');p.setAttribute('shape-rendering','crispEdges');svg.append(p);
+  return svg;
+}
+function render(){
+  const area=$('qr-area'),box=$('sheet');box.textContent='';
+  if(!slug||tableCount<1){area.hidden=true;return}
+  area.hidden=false;
+  for(let n=1;n<=tableCount;n++){
+    const url=location.origin+'/'+slug+'?mesa='+n;
+    box.append(h('div',{class:'qr-card'},
+      h('div',{class:'loja'},storeName),
+      h('div',{class:'mesa'},'Mesa '+n),
+      qrSvg(url),
+      h('div',{class:'como'},'Aponte a câmera do celular para ver o cardápio e fazer o seu pedido'),
+      h('div',{class:'teste no-print'},h('a',{href:url,target:'_blank',rel:'noopener'},'Testar esta mesa'))));
+  }
+}
+async function load(){
+  try{
+    const d=await api('/api/merchant/tables');
+    slug=d.slug;storeName=d.businessName;tableCount=d.tableCount;MAX=d.max||60;
+    $('count').value=tableCount?String(tableCount):'';
+    $('max-hint').textContent='Você pode cadastrar de 1 a '+MAX+' mesas.';
+    render();
+  }catch(e){say($('msg'),e.message,true)}
+}
+$('count').addEventListener('input',()=>{$('count').value=$('count').value.replace(/\D/g,'').slice(0,2)});
+$('save').addEventListener('click',async()=>{
+  const n=Number($('count').value||0);
+  if(!Number.isInteger(n)||n<1||n>MAX){say($('msg'),'Digite um número de 1 a '+MAX+'.',true);return}
+  $('save').disabled=true;say($('msg'),'Salvando…');
+  try{const d=await api('/api/merchant/tables',{count:n});tableCount=d.tableCount;say($('msg'),'Pronto! '+n+(n===1?' mesa salva.':' mesas salvas.')+' Agora é só imprimir.');render()}
+  catch(e){say($('msg'),e.message,true)}
+  $('save').disabled=false;
+});
+$('print').addEventListener('click',()=>window.print());
+load();
+</script>
+</body>
+</html>
