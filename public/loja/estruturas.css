@@ -60,17 +60,22 @@ body[data-theme=espetaria] .pic{border-radius:50%}
 /* pastelaria: foto com cantos cortados, como o pastel */
 body[data-theme=pastelaria] .item{padding:16px 28px 16px 16px}
 
-/* ================= FAIXA: hot dog =================
-   Cabecalho vermelho de cor cheia, secoes em barras pretas, tudo em linhas */
-body[data-theme][data-layout=faixa] header.hero{background:#e11d1d;color:#fff;margin:0 -12px;padding:26px 16px 20px;border:0;border-bottom:6px solid #111;border-radius:0}
-@media(min-width:700px){body[data-theme][data-layout=faixa] header.hero{margin:0;border:0;border-bottom:6px solid #111;border-radius:10px}}
-body[data-theme][data-layout=faixa] header.hero .cat{color:#fff;opacity:1}
-body[data-theme][data-layout=faixa] header.hero h1{color:#ffc400;text-shadow:3px 3px 0 #111,6px 6px 0 #111}
-body[data-theme][data-layout=faixa] header.hero .info span{background:#111;color:#ffc400;border-color:#111}
+/* ================= FAIXA: cabecalho de cor cheia, secoes em barras, tudo em linhas =================
+   Usa as cores do tema (variaveis). O hot dog define as suas logo abaixo. */
+body[data-theme][data-layout=faixa] header.hero{background:var(--herobg,var(--accent));color:var(--herofg,var(--accent-fg));margin:0 -12px;padding:26px 16px 20px;border:0;border-bottom:6px solid var(--herobd,var(--edge));border-radius:0}
+@media(min-width:700px){body[data-theme][data-layout=faixa] header.hero{margin:0;border:0;border-bottom:6px solid var(--herobd,var(--edge));border-radius:10px}}
+body[data-theme][data-layout=faixa] header.hero .cat{color:var(--herocat,var(--accent-fg));opacity:1}
+body[data-theme][data-layout=faixa] header.hero h1{color:var(--heroh1,var(--accent-fg));text-shadow:var(--heroshadow,3px 3px 0 rgba(0,0,0,.4))}
+body[data-theme][data-layout=faixa] header.hero .info span{background:var(--herochip,rgba(0,0,0,.25));color:var(--herochipfg,var(--accent-fg));border-color:var(--herochipline,rgba(255,255,255,.3))}
 body[data-theme][data-layout=faixa] .cover{height:clamp(120px,28vw,210px);border-radius:6px}
-body[data-theme][data-layout=faixa] h2{background:#111;color:#ffc400;text-align:left;padding:8px 16px;border-radius:4px;font-size:calc(24px*var(--fs,1));letter-spacing:.08em;text-transform:uppercase;box-shadow:5px 5px 0 #e11d1d;margin:30px 0 18px}
+body[data-theme][data-layout=faixa] h2{background:var(--h2bg,var(--fg));color:var(--h2fg,var(--bg));text-align:left;padding:8px 16px;border-radius:4px;font-size:calc(24px*var(--fs,1));letter-spacing:.08em;text-transform:uppercase;box-shadow:5px 5px 0 var(--h2sh,rgba(0,0,0,.35));margin:30px 0 18px}
 body[data-theme][data-layout=faixa] .item{padding:10px;gap:12px}
 body[data-theme][data-layout=faixa] .pic{border-radius:4px}
+
+/* ================= HOT DOG: versao escura (grafite, vermelho ketchup, amarelo so em detalhes) ================= */
+body[data-theme=hotdog]{--bg:#1d1d20;--bgimg:none;--fg:#f4f4f5;--card:#2a2a2e;--cardfg:#f4f4f5;--edge:#e11d1d;--accent:#e11d1d;--accent-fg:#fff;--btnedge:#7f1010;--pill:#ffc400;--pillfg:#1d1d20;--chip:#2a2a2e;--chipfg:#f4f4f5;--chipline:#46464c;--catc:#ffc400;--h1c:#fff;--h1shadow:3px 3px 0 #e11d1d,6px 6px 12px rgba(0,0,0,.5);--h2c:#fff;--muted:#b5b5bb;--line:#46464c;--phbg:#3a3a40;--seal:#e11d1d;--sealfg:#fff;--sealborder:3px solid #ffc400;--ishadow:6px 6px 0 #000,10px 16px 22px rgba(0,0,0,.45);
+  --herobg:#121214;--herofg:#f4f4f5;--herobd:#e11d1d;--herocat:#ffc400;--heroh1:#fff;--heroshadow:4px 4px 0 #e11d1d;--herochip:#2a2a2e;--herochipfg:#f4f4f5;--herochipline:#46464c;--h2bg:#e11d1d;--h2fg:#fff;--h2sh:#000}
+body[data-theme=hotdog] .band{background:#e11d1d;color:#fff;border-block:4px solid #000}
 
 /* ================= COMPACTO: barzinho e salgados =================
    Lista densa com atalhos de categoria fixos no topo (muitos itens, pouca rolagem) */
