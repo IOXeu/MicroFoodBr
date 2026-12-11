@@ -19,10 +19,10 @@ body[data-theme][data-layout=grade] .item{padding:10px}
   body[data-theme][data-layout=grade] .grid{grid-template-columns:minmax(0,1fr)}
 }
 /* confeitaria: tudo centralizado, delicado */
-body[data-theme=confeitaria] .item{text-align:center}
-body[data-theme=confeitaria] .item .price{align-self:center}
+body[data-theme=confeitaria][data-layout=grade] .item{text-align:center}
+body[data-theme=confeitaria][data-layout=grade] .item .price{align-self:center}
 /* sorveteria: foto em forma de bola de sorvete */
-body[data-theme=sorveteria] .pic{width:86%;aspect-ratio:1/1;border-radius:50%;margin:0 auto}
+body[data-theme=sorveteria][data-layout=grade] .pic{width:86%;aspect-ratio:1/1;border-radius:50%;margin:0 auto}
 
 /* ================= VITRINE: pizzaria =================
    Uma foto grande por linha (2 no computador), topo em arco como a boca do forno */
@@ -56,9 +56,9 @@ body[data-theme]:is([data-layout=lista],[data-layout=faixa],[data-layout=compact
 /* ================= LISTA: espetaria e pastelaria ================= */
 body[data-theme][data-layout=lista] h2{text-align:left;border-bottom:3px solid var(--edge);padding-bottom:6px;margin:30px 0 16px}
 /* espetaria: foto redonda, como o espeto visto de cima */
-body[data-theme=espetaria] .pic{border-radius:50%}
+body[data-theme=espetaria][data-layout=lista] .pic{border-radius:50%}
 /* pastelaria: foto com cantos cortados, como o pastel */
-body[data-theme=pastelaria] .item{padding:16px 28px 16px 16px}
+body[data-theme=pastelaria][data-layout=lista] .item{padding:16px 28px 16px 16px}
 
 /* ================= FAIXA: cabecalho de cor cheia, secoes em barras, tudo em linhas =================
    Usa as cores do tema (variaveis). O hot dog define as suas logo abaixo. */

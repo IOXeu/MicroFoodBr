@@ -137,7 +137,7 @@ function renderBar(){const n=count();$('bar').hidden=!n;$('bar-count').textConte
 const THEME_OF={'Pizza':'pizzaria','Hot dog':'hotdog','Lanches':'lanches','Espetaria / Churrasco':'espetaria','Bar':'barzinho','Salgados':'salgados','Doceria':'confeitaria','Pastelaria':'pastelaria','Sorveteria':'sorveteria','Açaí':'sorveteria','Restaurante':'restaurante','Marmita':'restaurante'};
 /* capa própria para tipos que dividem tema com outro */
 const COVER_OF={'Açaí':'acai-01','Marmita':'marmita-01'};
-/* layout: vitrine, faixa, grade, lista, compacto ou receita (definidos em /loja/estruturas.css) */
+/* layout: estrutura recomendada do tema (o lojista pode trocar em Montar minha loja; a escolha dele vem em store.layout) */
 const THEME_INFO={
   pizzaria:{layout:'vitrine',seal:'Forno a Lenha',emoji:'🍕',band:'TRIGO FRESCO, FORNO QUENTE',run:true,cover:'pizza-01'},
   hotdog:{layout:'faixa',seal:'Dogão na mão',emoji:'🌭',band:'DOGÃO, BATATA, MOLHO',run:true,cover:'hotdog-01'},
@@ -154,7 +154,7 @@ let theme='';
 function initTheme(){
   theme=THEME_OF[store.category]||'';if(!theme)return;
   const b=document.body,t=THEME_INFO[theme];
-  b.dataset.theme=theme;b.dataset.layout=t.layout||'grade';delete b.dataset.skin;b.dataset.cover='1';b.dataset.intro='1';
+  b.dataset.theme=theme;b.dataset.layout=['lista','grade','receita','faixa','vitrine','compacto'].includes(store.layout)?store.layout:(t.layout||'grade');delete b.dataset.skin;b.dataset.cover='1';b.dataset.intro='1';
   const ok=/^\/img\/capas\/[a-z0-9-]+\.webp$/.test(store.coverUrl||'');
   b.style.setProperty('--cover','url('+(ok?store.coverUrl:'/img/capas/'+(COVER_OF[store.category]||t.cover)+'.webp')+')');
   if(t.fx){const fx=h('div',{class:'fx','aria-hidden':'true'});for(let n=0;n<t.fx;n++)fx.append(h('span',{},t.fxText||''));b.prepend(fx)}
