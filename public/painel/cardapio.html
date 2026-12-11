@@ -21,7 +21,7 @@
     <label>Nome do produto<input id="name" type="text" maxlength="80" required autocomplete="off"></label>
     <div class="two">
       <label>Preço (R$)<input id="price" type="text" inputmode="decimal" placeholder="12,50" required autocomplete="off"></label>
-      <label>Categoria<select id="category"></select></label>
+      <label>Categoria<select id="category"></select><input id="category-other" type="text" maxlength="40" placeholder="Digite o nome da categoria" autocomplete="off" style="display:none;margin-top:8px"></label>
     </div>
     <label>Descrição (se quiser)<input id="description" type="text" maxlength="200" autocomplete="off"></label>
     <div class="actions"><button id="save" class="btn" type="submit">Salvar produto</button><button id="cancel" class="ghost" type="button">Cancelar</button></div>
@@ -32,6 +32,7 @@
 <script src="/painel/comum.js"></script>
 <script>
 let editingId=null,categories=[],armedDelete=null;
+const OTHER='__outra__';
 // Reduz a foto no próprio aparelho (lado maior 720px, JPEG) para caber no banco e carregar rápido
 async function shrinkPhoto(file){
   const bmp=await createImageBitmap(file);
@@ -58,11 +59,20 @@ async function sendPhoto(id,file){
   }catch(e){say($('list-msg'),e.message,true)}
 }
 const f={name:$('name'),price:$('price'),category:$('category'),description:$('description')};
+const catOther=$('category-other');
+// Mostra a caixa de digitar só quando "Outra (digitar)" está escolhida
+function syncOther(){catOther.style.display=f.category.value===OTHER?'':'none'}
+f.category.addEventListener('change',()=>{syncOther();if(f.category.value===OTHER)catOther.focus()});
 function openForm(item){
   editingId=item?item.id:null;
   $('form-title').textContent=item?'Editar produto':'Novo produto';
   f.name.value=item?item.name:'';f.price.value=item?(item.price_cents/100).toFixed(2).replace('.',','):'';
-  f.category.value=item?item.category:categories[0];f.description.value=item?(item.description||''):'';
+  // Produto antigo com categoria que não está mais na lista: abre em "Outra" com o nome já preenchido
+  const cat=item?item.category:categories[0];
+  if(item&&!categories.includes(cat)){f.category.value=OTHER;catOther.value=cat}
+  else{f.category.value=cat;catOther.value=''}
+  syncOther();
+  f.description.value=item?(item.description||''):'';
   say($('form-msg'),'');$('form').hidden=false;f.name.focus();$('form').scrollIntoView({behavior:'smooth',block:'start'});
 }
 function closeForm(){$('form').hidden=true;editingId=null}
@@ -70,7 +80,10 @@ async function load(){
   const d=await api('/api/merchant/menu');
   categories=d.categories;
   $('photo-stats').textContent=d.photos?('Fotos: '+d.photos.used+' de '+d.photos.limit+' · Trocas neste mês: '+d.photos.swapsUsed+' de '+d.photos.swapsLimit):'';
-  if(!f.category.options.length)categories.forEach(c=>f.category.append(h('option',{value:c},c)));
+  if(!f.category.options.length){
+    categories.forEach(c=>f.category.append(h('option',{value:c},c)));
+    f.category.append(h('option',{value:OTHER},'Outra (digitar)'));
+  }
   const box=$('items');box.textContent='';
   if(!d.items.length){box.append(h('div',{class:'card empty'},'Nenhum produto ainda. Toque em "+ Novo produto" para começar.'));return}
   const groups=new Map();d.items.forEach(i=>{if(!groups.has(i.category))groups.set(i.category,[]);groups.get(i.category).push(i)});
@@ -100,9 +113,12 @@ async function load(){
 $('new').addEventListener('click',()=>openForm(null));
 $('cancel').addEventListener('click',closeForm);
 $('form').addEventListener('submit',async e=>{
-  e.preventDefault();const btn=$('save');btn.disabled=true;say($('form-msg'),'Salvando…');
+  e.preventDefault();
+  const cat=f.category.value===OTHER?catOther.value.trim():f.category.value;
+  if(!cat){say($('form-msg'),'Digite o nome da categoria',true);catOther.focus();return}
+  const btn=$('save');btn.disabled=true;say($('form-msg'),'Salvando…');
   try{
-    await api('/api/merchant/menu',{id:editingId,name:f.name.value,price:f.price.value,category:f.category.value,description:f.description.value});
+    await api('/api/merchant/menu',{id:editingId,name:f.name.value,price:f.price.value,category:cat,description:f.description.value});
     closeForm();say($('list-msg'),'Produto salvo!');await load();window.scrollTo({top:0,behavior:'smooth'});
   }catch(err){say($('form-msg'),err.message,true)}
   btn.disabled=false;
