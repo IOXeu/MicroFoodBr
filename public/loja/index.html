@@ -111,6 +111,7 @@ body[data-layout=compacto] .grid{gap:0}
 @media(min-width:1000px){body[data-layout=grade] .grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 </style>
 <link rel="stylesheet" href="/loja/temas.css">
+<link rel="stylesheet" href="/loja/estruturas.css">
 </head>
 <body>
 <div class="wrap">
@@ -132,27 +133,30 @@ const count=()=>[...cart.values()].reduce((s,q)=>s+q,0);
 function add(id,d){const q=(cart.get(id)||0)+d;if(q<=0)cart.delete(id);else if(q<=20)cart.set(id,q);renderMenu();renderBar()}
 function renderBar(){const n=count();$('bar').hidden=!n;$('bar-count').textContent=n+(n===1?' item':' itens');$('total').textContent=money(total())}
 
-/* ===== TEMAS POR SEGMENTO: o tipo de comida escolhe o tema completo ===== */
+/* ===== TEMAS POR SEGMENTO: o tipo de comida escolhe o tema completo e a estrutura do cardápio ===== */
 const THEME_OF={'Pizza':'pizzaria','Hot dog':'hotdog','Lanches':'lanches','Espetaria / Churrasco':'espetaria','Bar':'barzinho','Salgados':'salgados','Doceria':'confeitaria','Pastelaria':'pastelaria','Sorveteria':'sorveteria','Açaí':'sorveteria','Restaurante':'restaurante','Marmita':'restaurante'};
+/* capa própria para tipos que dividem tema com outro */
+const COVER_OF={'Açaí':'acai-01','Marmita':'marmita-01'};
+/* layout: vitrine, faixa, grade, lista, compacto ou receita (definidos em /loja/estruturas.css) */
 const THEME_INFO={
-  pizzaria:{seal:'Forno a Lenha',emoji:'🍕',band:'TRIGO FRESCO, FORNO QUENTE',run:true,cover:'pizza-01'},
-  hotdog:{seal:'Dogão na mão',emoji:'🌭',band:'DOGÃO, BATATA, MOLHO',run:true,cover:'hotdog-01'},
-  lanches:{seal:'Na chapa',emoji:'🍔',cover:'lanches-01'},
-  espetaria:{seal:'Na brasa',emoji:'🍢',fx:6,cover:'espetaria-01'},
-  barzinho:{seal:'Happy Hour',emoji:'🍺',fx:6,cover:'bar-01'},
-  salgados:{seal:'Festa',emoji:'🍗',fx:6,cover:'salgados-01'},
-  confeitaria:{seal:'Feito com Magia',emoji:'🎂',fx:5,fxText:'✨',cover:'doceria-01'},
-  pastelaria:{seal:'Crocante na Hora',emoji:'🥟',band:'PASTEL QUENTINHO, NA HORA',run:true,cover:'pastelaria-01'},
-  sorveteria:{seal:'Gelado na Hora',emoji:'🍦',fx:6,cover:'sorveteria-01'},
-  restaurante:{seal:'Comida de Casa',emoji:'🍽️',band:'COMIDA DE CASA, FEITA COM CARINHO',run:true,cover:'restaurante-01'}
+  pizzaria:{layout:'vitrine',seal:'Forno a Lenha',emoji:'🍕',band:'TRIGO FRESCO, FORNO QUENTE',run:true,cover:'pizza-01'},
+  hotdog:{layout:'faixa',seal:'Dogão na mão',emoji:'🌭',band:'DOGÃO, BATATA, MOLHO',run:true,cover:'hotdog-01'},
+  lanches:{layout:'grade',seal:'Na chapa',emoji:'🍔',cover:'lanches-01'},
+  espetaria:{layout:'lista',seal:'Na brasa',emoji:'🍢',fx:6,cover:'espetaria-01'},
+  barzinho:{layout:'compacto',seal:'Happy Hour',emoji:'🍺',fx:6,cover:'bar-01'},
+  salgados:{layout:'compacto',seal:'Festa',emoji:'🍗',fx:6,cover:'salgados-01'},
+  confeitaria:{layout:'grade',seal:'Feito com Magia',emoji:'🎂',fx:5,fxText:'✨',cover:'doceria-01'},
+  pastelaria:{layout:'lista',seal:'Crocante na Hora',emoji:'🥟',band:'PASTEL QUENTINHO, NA HORA',run:true,cover:'pastelaria-01'},
+  sorveteria:{layout:'grade',seal:'Gelado na Hora',emoji:'🍦',fx:6,cover:'sorveteria-01'},
+  restaurante:{layout:'receita',seal:'Comida de Casa',emoji:'🍽️',band:'COMIDA DE CASA, FEITA COM CARINHO',run:true,cover:'restaurante-01'}
 };
 let theme='';
 function initTheme(){
   theme=THEME_OF[store.category]||'';if(!theme)return;
   const b=document.body,t=THEME_INFO[theme];
-  b.dataset.theme=theme;b.dataset.layout='grade';delete b.dataset.skin;b.dataset.cover='1';b.dataset.intro='1';
+  b.dataset.theme=theme;b.dataset.layout=t.layout||'grade';delete b.dataset.skin;b.dataset.cover='1';b.dataset.intro='1';
   const ok=/^\/img\/capas\/[a-z0-9-]+\.webp$/.test(store.coverUrl||'');
-  b.style.setProperty('--cover','url('+(ok?store.coverUrl:'/img/capas/'+t.cover+'.webp')+')');
+  b.style.setProperty('--cover','url('+(ok?store.coverUrl:'/img/capas/'+(COVER_OF[store.category]||t.cover)+'.webp')+')');
   if(t.fx){const fx=h('div',{class:'fx','aria-hidden':'true'});for(let n=0;n<t.fx;n++)fx.append(h('span',{},t.fxText||''));b.prepend(fx)}
   setTimeout(()=>{delete b.dataset.intro},1200);
   new MutationObserver(()=>b.classList.toggle('modal-open',$('modal').classList.contains('open'))).observe($('modal'),{attributes:true,attributeFilter:['class']});
