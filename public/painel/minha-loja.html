@@ -64,18 +64,20 @@ button{font:inherit;cursor:pointer}
       </div>
       <div id="sec-cover" hidden>
         <h2 style="margin-top:10px">Capa da sua loja</h2>
-        <p class="hint">Escolha a foto que aparece no topo da sua loja. O estilo (cores, letras e jeito dos cartões) já vem pronto para o seu tipo de comida.</p>
+        <p class="hint">Escolha a foto que aparece no topo da sua loja. As cores e as letras já vêm prontas para o seu tipo de comida.</p>
         <div id="covers" class="themes" role="radiogroup" aria-label="Capa da loja"></div>
       </div>
-      <div id="sec-struct">
-      <h2 style="margin-top:10px">1. Estrutura da sua loja</h2>
-      <p class="hint">Como o cardápio é organizado. Você pode trocar depois, sem perder nada.</p>
-      <div id="layouts" class="themes" role="radiogroup" aria-label="Estrutura da loja"></div>
-      <h2 style="margin-top:18px">2. Estilo da sua loja</h2>
-      <p class="hint">Cores e letras. Combina com qualquer estrutura: são 6 × 8 = 48 jeitos de ter uma loja só sua.</p>
-      <div id="skins" class="themes" role="radiogroup" aria-label="Estilo da loja"></div>
+      <div id="sec-layout">
+        <h2 style="margin-top:18px">Estrutura da sua loja</h2>
+        <p class="hint">Como o cardápio é organizado e como as fotos aparecem. A marcada com ★ é a que mais combina com o seu tipo de comida. Você pode trocar depois, sem perder nada.</p>
+        <div id="layouts" class="themes" role="radiogroup" aria-label="Estrutura da loja"></div>
       </div>
-      
+      <div id="sec-skin">
+        <h2 style="margin-top:18px">Estilo da sua loja</h2>
+        <p class="hint">Cores e letras. Combina com qualquer estrutura: são 6 × 8 = 48 jeitos de ter uma loja só sua.</p>
+        <div id="skins" class="themes" role="radiogroup" aria-label="Estilo da loja"></div>
+      </div>
+
       <button id="save" class="btn" type="submit" style="margin-top:14px">Salvar minha loja</button>
       <div id="msg" class="msg" role="status" aria-live="polite"></div>
     </form>
@@ -91,6 +93,8 @@ const LAYOUT_INFO={
   vitrine:{title:'Vitrine de fotos',hint:'Foto grande, uma por linha',r:[[0,0,100,16,'#4a3a2c'],[4,20,92,26,'#c9c1ab'],[4,49,50,4,'#8d856f'],[4,55,92,6,'#2c624d']]},
   compacto:{title:'Compacto',hint:'Lista densa com atalhos de categoria',r:[[4,4,22,7,'#2c624d'],[30,4,22,7,'#c9c1ab'],[56,4,22,7,'#c9c1ab'],[4,16,92,8,'#e5dfcf'],[4,27,92,8,'#e5dfcf'],[4,38,92,8,'#e5dfcf'],[4,49,92,8,'#e5dfcf']]}
 };
+/* estrutura que mais combina com cada tipo de comida (a loja já nasce com ela marcada) */
+const DEFAULT_LAYOUT={'Pizza':'vitrine','Hot dog':'faixa','Lanches':'grade','Espetaria / Churrasco':'lista','Bar':'compacto','Salgados':'compacto','Doceria':'grade','Pastelaria':'lista','Sorveteria':'grade','Açaí':'grade','Restaurante':'receita','Marmita':'receita'};
 const SKIN_INFO={
   urbano:{title:'Urbano',hint:'Escuro com amarelo',c:['#1e2722','#27322c','#ffbd3a','#ffffff']},
   caseiro:{title:'Caseiro',hint:'Papel e terracota',c:['#fbf6ea','#fffdf7','#c0562a','#3b2f23']},
@@ -129,10 +133,12 @@ function swatch(c){
 }
 const CAT_NICHOS={'Pizza':['pizza'],'Hot dog':['hotdog'],'Lanches':['lanches'],'Espetaria / Churrasco':['espetaria'],'Bar':['bar'],'Salgados':['salgados'],'Doceria':['doceria'],'Pastelaria':['pastelaria'],'Sorveteria':['sorveteria','acai'],'Açaí':['acai','sorveteria'],'Restaurante':['restaurante','marmita'],'Marmita':['marmita','restaurante']};
 let CAPAS=[],coverNow='';
+const SAVED={category:'',layout:''};
 function buildCovers(){
   const nichos=CAT_NICHOS[$('category').value];
   const themed=!!nichos;
-  $('sec-struct').hidden=themed;$('sec-cover').hidden=!themed;
+  /* tipos com tema próprio: cores e letras são automáticas, então o estilo (8 cores) só aparece para os outros */
+  $('sec-skin').hidden=themed;$('sec-cover').hidden=!themed;
   const box=$('covers');box.textContent='';
   if(!themed)return;
   const list=CAPAS.filter(c=>nichos.includes(c.nicho));
@@ -148,7 +154,18 @@ function buildCovers(){
     label.append(input,img,b,sm);box.appendChild(label);
   });
 }
-$('category').addEventListener('change',buildCovers);
+/* marca a estrutura certa: a que a loja já salvou (se o tipo de comida não mudou) ou a recomendada para o tipo escolhido */
+function applyLayoutChoice(){
+  const cat=$('category').value;
+  const rec=DEFAULT_LAYOUT[cat]||'';
+  const want=rec?(SAVED.category===cat?SAVED.layout:rec):SAVED.layout;
+  document.querySelectorAll('#layouts .theme').forEach(l=>{
+    const input=l.querySelector('input'),id=input.value;
+    input.checked=id===want;
+    l.querySelector('b').textContent=(LAYOUT_INFO[id]?LAYOUT_INFO[id].title:id)+(id===rec?' ★':'');
+  });
+}
+$('category').addEventListener('change',()=>{buildCovers();applyLayoutChoice()});
 function buildPickers(layouts,skins,selLayout,selSkin){
   const L=$('layouts');L.textContent='';
   layouts.forEach(id=>{const i=LAYOUT_INFO[id]||{title:id,hint:'',r:[]};L.appendChild(pickCard('layout',id,i.title,i.hint,id===selLayout?id:'',sketch(i.r)))});
@@ -171,10 +188,12 @@ fetch('/api/merchant/store').then(async r=>{
   $('deliveryTime').value=store.deliveryTime;
   $('openingDays').value=store.openingDays;
   $('openingHours').value=store.openingHours;
+  SAVED.category=store.category;SAVED.layout=store.layout;
   buildPickers(options.layouts,options.skins,store.layout,store.skin);
   coverNow=store.coverUrl||'';
   try{const cr=await fetch('/img/capas/capas.json');CAPAS=cr.ok?await cr.json():[]}catch{CAPAS=[]}
   buildCovers();
+  applyLayoutChoice();
   $('loading').hidden=true;$('content').hidden=false;
 }).catch(()=>{$('loading').textContent='Não foi possível carregar. Tente de novo em instantes.'});
 
@@ -188,6 +207,7 @@ $('store-form').addEventListener('submit',async e=>{
     if(res.status===401){location.replace('/entrar/');return}
     if(!res.ok)throw new Error(data.error||'Falha ao salvar ('+res.status+')');
     $('title').textContent='Olá, '+f.businessName.trim()+'!';
+    SAVED.category=f.category||'';SAVED.layout=f.layout||SAVED.layout;
     say('Loja salva com sucesso! Pode voltar ao painel.');
     const slugNow=$('slug').value.trim();
     if(slugNow){const link=document.createElement('a');link.href='/'+slugNow;link.target='_blank';link.rel='noopener';link.textContent=' Ver minha loja →';link.style.fontWeight='800';$('msg').appendChild(link)}
