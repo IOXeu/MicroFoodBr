@@ -324,7 +324,7 @@ function rangeStart(range) {
 async function requireMerchant(request, env) {
   const session = await readMerchantSession(request, env)
   if (!session) return { response: error('Não autorizado', 401) }
-  const merchant = await env.DB.prepare('SELECT id, business_name, slug, phone, status FROM merchants WHERE id = ?').bind(session.mid).first()
+  const merchant = await env.DB.prepare('SELECT id, business_name, slug, phone, status, category FROM merchants WHERE id = ?').bind(session.mid).first()
   if (!merchant || merchant.status === 'suspended' || merchant.status === 'cancelled') return { response: error('Não autorizado', 401) }
   return { merchant }
 }
@@ -446,7 +446,7 @@ async function merchantMenuList(request, env) {
     SELECT id, name, description, category, price_cents, available${photosOk ? ', (image_blob IS NOT NULL) AS has_photo, image_updated_at' : ''} FROM menu_items
     WHERE merchant_id = ? ORDER BY category, name LIMIT 300
   `).bind(auth.merchant.id).all()
-  return json({ items: results, categories: MENU_CATEGORIES, photos: photosOk ? await photoStats(env, auth.merchant.id) : null })
+  return json({ items: results, categories: menuCategoriesFor(auth.merchant.category), photos: photosOk ? await photoStats(env, auth.merchant.id) : null })
 }
 
 async function merchantMenuSave(request, env) {
@@ -462,7 +462,7 @@ async function merchantMenuSave(request, env) {
   const priceCents = parsePriceToCents(body?.price)
   if (id !== null && (!Number.isInteger(id) || id < 1)) return error('Produto inválido', 422)
   if (!name) return error('Informe o nome do produto', 422)
-  if (!MENU_CATEGORIES.includes(category)) return error('Escolha uma categoria da lista', 422)
+  if (!/^[\p{L}\p{N} \/&().,-]{2,40}$/u.test(category)) return error('Escolha uma categoria da lista ou digite um nome de 2 a 40 letras', 422)
   if (priceCents === null) return error('Informe um preço válido, por exemplo 12,50', 422)
   try {
     if (id !== null) {
@@ -978,6 +978,24 @@ async function recordManualPayment(request, env, merchantId) {
 }
 
 const MENU_CATEGORIES = ['Lanches', 'Pizzas', 'Porções', 'Marmitas', 'Açaí', 'Doces e sobremesas', 'Salgados', 'Bebidas', 'Combos', 'Outros']
+// Categorias do produto por tipo de loja (o tipo é o campo "Tipo de comida" da loja). Tipo "Outro" ou vazio usa a lista geral acima.
+const MENU_CATEGORIES_BY_STORE = {
+  'Restaurante': ['Prato feito', 'Comercial', 'Individual', 'Marmita', 'Porções', 'Sobremesas', 'Bebidas'],
+  'Marmita': ['Marmitas', 'Marmitex', 'Acompanhamentos', 'Bebidas'],
+  'Lanches': ['Lanches', 'Combos', 'Porções', 'Bebidas'],
+  'Hot dog': ['Hot dogs', 'Combos', 'Adicionais', 'Bebidas'],
+  'Pizza': ['Pizzas salgadas', 'Pizzas doces', 'Combos', 'Bebidas'],
+  'Espetaria / Churrasco': ['Espetos', 'Porções', 'Acompanhamentos', 'Bebidas'],
+  'Bar': ['Porções', 'Petiscos', 'Drinks', 'Cervejas', 'Bebidas'],
+  'Salgados': ['Salgados', 'Combos', 'Bebidas'],
+  'Pastelaria': ['Pastéis salgados', 'Pastéis doces', 'Bebidas'],
+  'Sorveteria': ['Sorvetes', 'Picolés', 'Casquinhas', 'Milk-shakes', 'Bebidas'],
+  'Açaí': ['Açaí', 'Adicionais', 'Combos', 'Bebidas'],
+  'Doceria': ['Bolos', 'Doces', 'Tortas', 'Sobremesas', 'Bebidas'],
+}
+function menuCategoriesFor(storeCategory) {
+  return MENU_CATEGORIES_BY_STORE[storeCategory] || MENU_CATEGORIES
+}
 const OPEN_STATUSES = ['pending', 'confirmed', 'preparing', 'ready']
 const PAYMENT_METHODS = ['dinheiro', 'pix', 'cartao']
 const MAX_MENU_ITEMS = 200
