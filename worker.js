@@ -1289,12 +1289,12 @@ async function merchantMpToken(env, merchantId) {
   const expires = Date.parse(row.expires_at || '')
   if (access && (!Number.isFinite(expires) || expires - Date.now() > 3 * 24 * 3600 * 1000)) return access
   const refresh = await decryptText(env, row.refresh_token_enc)
-  if (!refresh || !env.Client_ID || !env.Client_Secret) return access
+  if (!refresh || !(env.Client_ID || env.MP_CLIENT_ID) || !(env.Client_Secret || env.MP_CLIENT_SECRET)) return access
   try {
     const response = await fetch(`${MP_API}/oauth/token`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', accept: 'application/json' },
-      body: JSON.stringify({ client_id: env.Client_ID, client_secret: env.Client_Secret, grant_type: 'refresh_token', refresh_token: refresh }),
+      body: JSON.stringify({ client_id: (env.Client_ID || env.MP_CLIENT_ID), client_secret: (env.Client_Secret || env.MP_CLIENT_SECRET), grant_type: 'refresh_token', refresh_token: refresh }),
     })
     const data = await response.json().catch(() => ({}))
     if (!response.ok || !data.access_token) {
@@ -1313,11 +1313,11 @@ async function mpConnectStart(request, env, url) {
   if (!sameOrigin(request)) return error('Origem não autorizada', 403)
   const auth = await requireMerchant(request, env)
   if (auth.response) return auth.response
-  if (!env.Client_ID || !env.Client_Secret || !env.SESSION_SECRET) return error('Pagamento online ainda não está configurado', 503)
+  if (!(env.Client_ID || env.MP_CLIENT_ID) || !(env.Client_Secret || env.MP_CLIENT_SECRET) || !env.SESSION_SECRET) return error('Pagamento online ainda não está configurado', 503)
   const payload = toBase64Url(new TextEncoder().encode(JSON.stringify({ mid: auth.merchant.id, exp: Math.floor(Date.now() / 1000) + 900 })))
   const signature = toBase64Url(await signSessionPayload(payload, `${env.SESSION_SECRET}:mp-oauth`))
   const query = new URLSearchParams({
-    client_id: env.Client_ID, response_type: 'code', platform_id: 'mp',
+    client_id: (env.Client_ID || env.MP_CLIENT_ID), response_type: 'code', platform_id: 'mp',
     state: `${payload}.${signature}`, redirect_uri: mpRedirectUri(url),
   })
   return json({ url: `${MP_AUTH_URL}?${query}` })
@@ -1328,7 +1328,7 @@ async function mpOauthCallback(url, env) {
   if (url.searchParams.get('error')) return back('negado')
   const code = url.searchParams.get('code') || ''
   const [payload, signature, extra] = (url.searchParams.get('state') || '').split('.')
-  if (!code || !payload || !signature || extra || !env.SESSION_SECRET || !env.Client_ID || !env.Client_Secret) return back('erro')
+  if (!code || !payload || !signature || extra || !env.SESSION_SECRET || !(env.Client_ID || env.MP_CLIENT_ID) || !(env.Client_Secret || env.MP_CLIENT_SECRET)) return back('erro')
   let merchantId
   try {
     const expected = await signSessionPayload(payload, `${env.SESSION_SECRET}:mp-oauth`)
@@ -1343,7 +1343,7 @@ async function mpOauthCallback(url, env) {
     const response = await fetch(`${MP_API}/oauth/token`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', accept: 'application/json' },
-      body: JSON.stringify({ client_id: env.Client_ID, client_secret: env.Client_Secret, grant_type: 'authorization_code', code, redirect_uri: mpRedirectUri(url) }),
+      body: JSON.stringify({ client_id: (env.Client_ID || env.MP_CLIENT_ID), client_secret: (env.Client_Secret || env.MP_CLIENT_SECRET), grant_type: 'authorization_code', code, redirect_uri: mpRedirectUri(url) }),
     })
     const data = await response.json().catch(() => ({}))
     if (!response.ok || !data.access_token) {
