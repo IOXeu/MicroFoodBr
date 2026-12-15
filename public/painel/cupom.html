@@ -70,6 +70,7 @@ function pagamentoDe(o){
 }
 function render(o,storeName){
   const box=$('paper');box.textContent='';
+  document.title=isTest?'Cupom de teste':'Cupom pedido '+o.id;
   const digits=String(o.customer_phone||'').replace(/\D/g,'');
   const nameIsMesa=o.table_number&&/^Mesa \d+$/.test(o.customer_name||'');
   const obs=String(o.notes||'').split(' — ').filter(x=>!/^Retirada na loja$/i.test(x)).join(' — ');
