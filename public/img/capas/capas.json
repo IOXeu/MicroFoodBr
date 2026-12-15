@@ -298,5 +298,265 @@
     "alto": false,
     "texto_na_foto": false,
     "descricao": "marmita de alumínio com arroz, feijão, frango e legumes"
+  },
+  {
+    "id": "bar-04",
+    "nicho": "bar",
+    "arquivo": "/img/capas/bar-04.webp",
+    "mini": "/img/capas/bar-04-mini.webp",
+    "foco": "50% 50%",
+    "alto": false,
+    "texto_na_foto": false,
+    "descricao": "dois chopes com torresmo, batata e polenta frita"
+  },
+  {
+    "id": "bar-05",
+    "nicho": "bar",
+    "arquivo": "/img/capas/bar-05.webp",
+    "mini": "/img/capas/bar-05-mini.webp",
+    "foco": "50% 50%",
+    "alto": false,
+    "texto_na_foto": false,
+    "descricao": "chope com amendoim, coxinhas e pastéis"
+  },
+  {
+    "id": "doceria-04",
+    "nicho": "doceria",
+    "arquivo": "/img/capas/doceria-04.webp",
+    "mini": "/img/capas/doceria-04-mini.webp",
+    "foco": "50% 50%",
+    "alto": false,
+    "texto_na_foto": false,
+    "descricao": "vitrine com cupcakes, brigadeiros e fatias de bolo"
+  },
+  {
+    "id": "doceria-05",
+    "nicho": "doceria",
+    "arquivo": "/img/capas/doceria-05.webp",
+    "mini": "/img/capas/doceria-05-mini.webp",
+    "foco": "50% 45%",
+    "alto": true,
+    "texto_na_foto": false,
+    "descricao": "bolo de chocolate com brigadeiros e morangos"
+  },
+  {
+    "id": "espetaria-04",
+    "nicho": "espetaria",
+    "arquivo": "/img/capas/espetaria-04.webp",
+    "mini": "/img/capas/espetaria-04-mini.webp",
+    "foco": "50% 50%",
+    "alto": false,
+    "texto_na_foto": false,
+    "descricao": "espetos na grelha à noite com lanternas"
+  },
+  {
+    "id": "espetaria-05",
+    "nicho": "espetaria",
+    "arquivo": "/img/capas/espetaria-05.webp",
+    "mini": "/img/capas/espetaria-05-mini.webp",
+    "foco": "50% 50%",
+    "alto": false,
+    "texto_na_foto": false,
+    "descricao": "barraca de rua com espetos de carne e frango"
+  },
+  {
+    "id": "espetaria-06",
+    "nicho": "espetaria",
+    "arquivo": "/img/capas/espetaria-06.webp",
+    "mini": "/img/capas/espetaria-06-mini.webp",
+    "foco": "50% 50%",
+    "alto": false,
+    "texto_na_foto": false,
+    "descricao": "cubos de carne na brasa, churrasco"
+  },
+  {
+    "id": "espetaria-07",
+    "nicho": "espetaria",
+    "arquivo": "/img/capas/espetaria-07.webp",
+    "mini": "/img/capas/espetaria-07-mini.webp",
+    "foco": "50% 50%",
+    "alto": false,
+    "texto_na_foto": false,
+    "descricao": "espetos na brasa com farofa e salada"
+  },
+  {
+    "id": "hotdog-04",
+    "nicho": "hotdog",
+    "arquivo": "/img/capas/hotdog-04.webp",
+    "mini": "/img/capas/hotdog-04-mini.webp",
+    "foco": "50% 55%",
+    "alto": false,
+    "texto_na_foto": false,
+    "descricao": "food truck com hot dog de queijo derretido e batata frita"
+  },
+  {
+    "id": "hotdog-05",
+    "nicho": "hotdog",
+    "arquivo": "/img/capas/hotdog-05.webp",
+    "mini": "/img/capas/hotdog-05-mini.webp",
+    "foco": "50% 50%",
+    "alto": false,
+    "texto_na_foto": false,
+    "descricao": "hot dog com batata palha, milho, ketchup e maionese"
+  },
+  {
+    "id": "lanches-04",
+    "nicho": "lanches",
+    "arquivo": "/img/capas/lanches-04.webp",
+    "mini": "/img/capas/lanches-04-mini.webp",
+    "foco": "50% 55%",
+    "alto": false,
+    "texto_na_foto": false,
+    "descricao": "sanduíches, hambúrguer, batata e refrigerante na lanchonete"
+  },
+  {
+    "id": "lanches-05",
+    "nicho": "lanches",
+    "arquivo": "/img/capas/lanches-05.webp",
+    "mini": "/img/capas/lanches-05-mini.webp",
+    "foco": "50% 45%",
+    "alto": true,
+    "texto_na_foto": false,
+    "descricao": "hambúrguer com queijo, batata, coxinhas e milkshake"
+  },
+  {
+    "id": "marmita-02",
+    "nicho": "marmita",
+    "arquivo": "/img/capas/marmita-02.webp",
+    "mini": "/img/capas/marmita-02-mini.webp",
+    "foco": "50% 50%",
+    "alto": false,
+    "texto_na_foto": false,
+    "descricao": "marmitas de alumínio empilhadas na cozinha"
+  },
+  {
+    "id": "marmita-03",
+    "nicho": "marmita",
+    "arquivo": "/img/capas/marmita-03.webp",
+    "mini": "/img/capas/marmita-03-mini.webp",
+    "foco": "50% 50%",
+    "alto": false,
+    "texto_na_foto": false,
+    "descricao": "marmita aberta com arroz, feijão, bife e salada"
+  },
+  {
+    "id": "pastelaria-03",
+    "nicho": "pastelaria",
+    "arquivo": "/img/capas/pastelaria-03.webp",
+    "mini": "/img/capas/pastelaria-03-mini.webp",
+    "foco": "50% 55%",
+    "alto": false,
+    "texto_na_foto": false,
+    "descricao": "pastéis e caldo de cana na barraca de feira"
+  },
+  {
+    "id": "pastelaria-04",
+    "nicho": "pastelaria",
+    "arquivo": "/img/capas/pastelaria-04.webp",
+    "mini": "/img/capas/pastelaria-04-mini.webp",
+    "foco": "50% 50%",
+    "alto": false,
+    "texto_na_foto": false,
+    "descricao": "pastéis de queijo derretendo"
+  },
+  {
+    "id": "pizza-04",
+    "nicho": "pizza",
+    "arquivo": "/img/capas/pizza-04.webp",
+    "mini": "/img/capas/pizza-04-mini.webp",
+    "foco": "50% 60%",
+    "alto": false,
+    "texto_na_foto": false,
+    "descricao": "pizza de tomate e manjericão com queijo escorrendo"
+  },
+  {
+    "id": "pizza-05",
+    "nicho": "pizza",
+    "arquivo": "/img/capas/pizza-05.webp",
+    "mini": "/img/capas/pizza-05-mini.webp",
+    "foco": "50% 55%",
+    "alto": false,
+    "texto_na_foto": false,
+    "descricao": "fatias de pizza diante do forno a lenha"
+  },
+  {
+    "id": "restaurante-03",
+    "nicho": "restaurante",
+    "arquivo": "/img/capas/restaurante-03.webp",
+    "mini": "/img/capas/restaurante-03-mini.webp",
+    "foco": "50% 50%",
+    "alto": false,
+    "texto_na_foto": false,
+    "descricao": "prato com arroz, feijão, bife, farofa e salada"
+  },
+  {
+    "id": "restaurante-04",
+    "nicho": "restaurante",
+    "arquivo": "/img/capas/restaurante-04.webp",
+    "mini": "/img/capas/restaurante-04-mini.webp",
+    "foco": "50% 55%",
+    "alto": false,
+    "texto_na_foto": false,
+    "descricao": "salão aconchegante com espetos, sopa e milho"
+  },
+  {
+    "id": "salgados-05",
+    "nicho": "salgados",
+    "arquivo": "/img/capas/salgados-05.webp",
+    "mini": "/img/capas/salgados-05-mini.webp",
+    "foco": "50% 55%",
+    "alto": false,
+    "texto_na_foto": false,
+    "descricao": "vitrine com coxinhas, pastéis e enroladinhos"
+  },
+  {
+    "id": "salgados-06",
+    "nicho": "salgados",
+    "arquivo": "/img/capas/salgados-06.webp",
+    "mini": "/img/capas/salgados-06-mini.webp",
+    "foco": "50% 55%",
+    "alto": false,
+    "texto_na_foto": false,
+    "descricao": "coxinha, pastel, empada e quibe na tábua"
+  },
+  {
+    "id": "sorveteria-03",
+    "nicho": "sorveteria",
+    "arquivo": "/img/capas/sorveteria-03.webp",
+    "mini": "/img/capas/sorveteria-03-mini.webp",
+    "foco": "50% 45%",
+    "alto": true,
+    "texto_na_foto": false,
+    "descricao": "taça de sorvete com casquinhas e picolés"
+  },
+  {
+    "id": "sorveteria-04",
+    "nicho": "sorveteria",
+    "arquivo": "/img/capas/sorveteria-04.webp",
+    "mini": "/img/capas/sorveteria-04-mini.webp",
+    "foco": "50% 45%",
+    "alto": true,
+    "texto_na_foto": false,
+    "descricao": "casquinhas de sorvete coloridas"
+  },
+  {
+    "id": "suco-01",
+    "nicho": "suco",
+    "arquivo": "/img/capas/suco-01.webp",
+    "mini": "/img/capas/suco-01-mini.webp",
+    "foco": "50% 55%",
+    "alto": false,
+    "texto_na_foto": false,
+    "descricao": "barraca de frutas com copos de vitamina"
+  },
+  {
+    "id": "suco-02",
+    "nicho": "suco",
+    "arquivo": "/img/capas/suco-02.webp",
+    "mini": "/img/capas/suco-02-mini.webp",
+    "foco": "50% 50%",
+    "alto": false,
+    "texto_na_foto": false,
+    "descricao": "copos de suco de laranja, manga e acerola"
   }
 ]
